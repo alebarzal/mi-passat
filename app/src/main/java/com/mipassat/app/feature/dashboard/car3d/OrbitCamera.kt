@@ -1,0 +1,91 @@
+package com.mipassat.app.feature.dashboard.car3d
+
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Cámara orbital propia: la app decide dónde está la cámara (en vez del manipulador de SceneView)
+ * para poder animar la entrada, la rotación automática y los zooms a cada zona, y para que el HUD
+ * proyecte sus líneas con exactamente la misma matriz que usa Filament.
+ */
+class OrbitCamera {
+    var yaw = 0.95f          // radianes alrededor del eje Y (0 = mirando de lado derecho)
+    var pitch = 0.14f        // radianes por encima del horizonte
+    var distance = 8.2f      // metros
+    val target = floatArrayOf(0f, 0.62f, 0f)
+
+    fun eye(): FloatArray {
+        val cp = cos(pitch)
+        return floatArrayOf(
+            target[0] + distance * cp * sin(yaw),
+            target[1] + distance * sin(pitch),
+            target[2] + distance * cp * cos(yaw),
+        )
+    }
+
+    fun clamp() {
+        pitch = pitch.coerceIn(0.03f, 1.15f)
+        distance = distance.coerceIn(4.2f, 12f)
+        val twoPi = (2 * PI).toFloat()
+        yaw = ((yaw % twoPi) + twoPi) % twoPi
+    }
+
+    /** Pose de cámara para enfocar una zona: (yaw, pitch, distancia, objetivo). */
+    data class Pose(val yaw: Float, val pitch: Float, val distance: Float, val target: FloatArray)
+
+    companion object {
+        /**
+         * Poses de zoom por punto interactivo. yaw: 0 = lado derecho (+Z), π/2 = frontal (+X),
+         * π = lado izquierdo, 3π/2 = trasera.
+         */
+        fun poseFor(h: Hotspot, p: FloatArray): Pose = when (h) {
+            Hotspot.WHEEL_FL -> Pose(2.45f, 0.12f, 4.6f, p)
+            Hotspot.WHEEL_FR -> Pose(0.70f, 0.12f, 4.6f, p)
+            Hotspot.WHEEL_RL -> Pose(3.75f, 0.12f, 4.6f, p)
+            Hotspot.WHEEL_RR -> Pose(5.75f, 0.12f, 4.6f, p)
+            Hotspot.HOOD -> Pose(1.15f, 0.55f, 4.8f, p)
+            Hotspot.FUEL -> Pose(5.95f, 0.18f, 4.4f, p)
+            Hotspot.PLATE -> Pose(4.85f, 0.14f, 4.8f, p)
+        }
+    }
+}
+
+/**
+ * Instantánea de la matriz vista-proyección de Filament (column-major) y tamaño del visor.
+ * El HUD la usa para convertir puntos 3D en píxeles.
+ */
+class Projection(private val vp: DoubleArray, val width: Float, val height: Float, val eye: FloatArray) {
+
+    /** Proyecta un punto del mundo a píxeles; null si está detrás de la cámara. */
+    fun toScreen(x: Float, y: Float, z: Float): Offset? {
+        val cx = vp[0] * x + vp[4] * y + vp[8] * z + vp[12]
+        val cy = vp[1] * x + vp[5] * y + vp[9] * z + vp[13]
+        val cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
+        if (cw <= 1e-4) return null
+        val nx = cx / cw; val ny = cy / cw
+        return Offset(((nx * 0.5 + 0.5) * width).toFloat(), ((1.0 - (ny * 0.5 + 0.5)) * height).toFloat())
+    }
+
+    fun toScreen(p: FloatArray) = toScreen(p[0], p[1], p[2])
+
+    /** ¿La cara del punto mira hacia la cámara? */
+    fun faces(p: FloatArray, normal: FloatArray): Boolean {
+        val dx = eye[0] - p[0]; val dy = eye[1] - p[1]; val dz = eye[2] - p[2]
+        return dx * normal[0] + dy * normal[1] + dz * normal[2] > 0f
+    }
+
+    companion object {
+        /** vp = proyección × vista (ambas column-major, 4x4). */
+        fun multiply(p: DoubleArray, v: DoubleArray): DoubleArray {
+            val r = DoubleArray(16)
+            for (c in 0 until 4) for (row in 0 until 4) {
+                var s = 0.0
+                for (k in 0 until 4) s += p[k * 4 + row] * v[c * 4 + k]
+                r[c * 4 + row] = s
+            }
+            return r
+        }
+    }
+}

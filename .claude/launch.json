@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "modelo-passat",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/passat-model/serve.mjs"],
+      "port": 5178
+    }
+  ]
+}

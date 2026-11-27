@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Vista previa Passat B8</title>
+<style>html,body{margin:0;height:100%;background:#0b1016}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Vista previa del modelo generado (solo para desarrollo): node tools/passat-model/serve.mjs
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1016);
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100);
+const view = new URLSearchParams(location.search).get('v') || 'front34';
+const views = { front34: [4.6, 1.8, 4.2], side: [0, 1.0, 7], rear34: [-4.6, 1.8, -4.2], top: [0.01, 8, 0] };
+cam.position.set(...views[view]);
+const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.6, 0); ctl.update();
+scene.add(new THREE.GridHelper(12, 24, 0x1f5f8f, 0x15202b));
+new GLTFLoader().load('../../app/src/main/assets/models/passat_b8.glb', g => { scene.add(g.scene); window.loaded = true; });
+(function loop() { requestAnimationFrame(loop); r.render(scene, cam); })();
+</script></body></html>

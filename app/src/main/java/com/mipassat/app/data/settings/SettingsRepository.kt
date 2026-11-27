@@ -1,0 +1,93 @@
+package com.mipassat.app.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "ajustes")
+
+enum class FuelType(val label: String) { DIESEL("Diésel"), GASOLINA("Gasolina") }
+
+/** Ajustes del coche y de la app. */
+data class CarSettings(
+    val garageId: String,
+    val plate: String,
+    val fuelType: FuelType,
+    val tankCapacityL: Double,
+    /** Nivel del depósito indicado a mano (0..1) y día de esa lectura: ancla de la estimación. */
+    val fuelAnchorLevel: Double?,
+    val fuelAnchorDate: Long?,
+    val lastSeenVersionCode: Long,
+    val obdEnabled: Boolean,
+)
+
+@Singleton
+class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
+
+    private object Keys {
+        val garageId = stringPreferencesKey("garage_id")
+        val plate = stringPreferencesKey("plate")
+        val fuelType = stringPreferencesKey("fuel_type")
+        val tankCapacity = doublePreferencesKey("tank_capacity_l")
+        val fuelAnchorLevel = doublePreferencesKey("fuel_anchor_level")
+        val fuelAnchorDate = longPreferencesKey("fuel_anchor_date")
+        val lastSeenVersion = longPreferencesKey("last_seen_version_code")
+        val obdEnabled = booleanPreferencesKey("obd_enabled")
+    }
+
+    val settings: Flow<CarSettings> = context.dataStore.data.map { p ->
+        CarSettings(
+            garageId = p[Keys.garageId] ?: "",
+            plate = p[Keys.plate] ?: DEFAULT_PLATE,
+            fuelType = p[Keys.fuelType]?.let { runCatching { FuelType.valueOf(it) }.getOrNull() } ?: FuelType.DIESEL,
+            tankCapacityL = p[Keys.tankCapacity] ?: DEFAULT_TANK_L,
+            fuelAnchorLevel = p[Keys.fuelAnchorLevel],
+            fuelAnchorDate = p[Keys.fuelAnchorDate],
+            lastSeenVersionCode = p[Keys.lastSeenVersion] ?: 0L,
+            obdEnabled = p[Keys.obdEnabled] ?: false,
+        )
+    }
+
+    /** Devuelve el identificador de garaje, creándolo en el primer arranque. */
+    suspend fun ensureGarageId(): String {
+        val current = context.dataStore.data.first()[Keys.garageId]
+        if (!current.isNullOrBlank()) return current
+        val id = UUID.randomUUID().toString()
+        context.dataStore.edit { it[Keys.garageId] = id }
+        return id
+    }
+
+    /** Cambia de garaje (al introducir el código que comparte la pareja). */
+    suspend fun setGarageId(id: String) = context.dataStore.edit { it[Keys.garageId] = id }
+
+    suspend fun setFuelType(type: FuelType) = context.dataStore.edit { it[Keys.fuelType] = type.name }
+    suspend fun setTankCapacity(liters: Double) = context.dataStore.edit { it[Keys.tankCapacity] = liters }
+    suspend fun setPlate(plate: String) = context.dataStore.edit { it[Keys.plate] = plate }
+
+    suspend fun setFuelAnchor(level: Double, epochDay: Long) = context.dataStore.edit {
+        it[Keys.fuelAnchorLevel] = level.coerceIn(0.0, 1.0)
+        it[Keys.fuelAnchorDate] = epochDay
+    }
+
+    suspend fun setLastSeenVersion(code: Long) = context.dataStore.edit { it[Keys.lastSeenVersion] = code }
+    suspend fun setObdEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.obdEnabled] = enabled }
+
+    companion object {
+        const val DEFAULT_PLATE = "1829 JHP"
+        /** El prompt pide 70 L por defecto (el depósito del B8 es de 66 L; se puede cambiar en Ajustes). */
+        const val DEFAULT_TANK_L = 70.0
+    }
+}

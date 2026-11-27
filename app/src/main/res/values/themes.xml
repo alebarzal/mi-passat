@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El tema real lo pinta Compose; este solo evita el destello blanco al arrancar. -->
+    <style name="Theme.MiPassat" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/hud_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

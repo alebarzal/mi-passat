@@ -1,0 +1,67 @@
+package com.mipassat.app.data.local
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface RefuelDao {
+    @Query("SELECT * FROM refuels WHERE garageId = :garageId AND deleted = 0 ORDER BY date DESC, updatedAt DESC")
+    fun observe(garageId: String): Flow<List<RefuelEntity>>
+
+    @Upsert suspend fun upsert(item: RefuelEntity)
+    @Upsert suspend fun upsertAll(items: List<RefuelEntity>)
+
+    @Query("UPDATE refuels SET deleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun markDeleted(id: String, now: Long)
+
+    @Query("SELECT * FROM refuels WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<RefuelEntity>
+}
+
+@Dao
+interface MaintenanceDao {
+    @Query("SELECT * FROM maintenance WHERE garageId = :garageId AND deleted = 0 ORDER BY date DESC, updatedAt DESC")
+    fun observe(garageId: String): Flow<List<MaintenanceEntity>>
+
+    @Upsert suspend fun upsert(item: MaintenanceEntity)
+    @Upsert suspend fun upsertAll(items: List<MaintenanceEntity>)
+
+    @Query("UPDATE maintenance SET deleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun markDeleted(id: String, now: Long)
+
+    @Query("SELECT * FROM maintenance WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<MaintenanceEntity>
+
+    @Query("SELECT * FROM maintenance_intervals WHERE garageId = :garageId")
+    fun observeIntervals(garageId: String): Flow<List<MaintenanceIntervalEntity>>
+
+    @Upsert suspend fun upsertInterval(item: MaintenanceIntervalEntity)
+}
+
+@Dao
+interface ExpenseDao {
+    @Query("SELECT * FROM expenses WHERE garageId = :garageId AND deleted = 0 ORDER BY date DESC, updatedAt DESC")
+    fun observe(garageId: String): Flow<List<ExpenseEntity>>
+
+    @Upsert suspend fun upsert(item: ExpenseEntity)
+    @Upsert suspend fun upsertAll(items: List<ExpenseEntity>)
+
+    @Query("UPDATE expenses SET deleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun markDeleted(id: String, now: Long)
+
+    @Query("SELECT * FROM expenses WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<ExpenseEntity>
+}
+
+@Dao
+interface OdometerDao {
+    @Query("SELECT * FROM odometer WHERE garageId = :garageId AND deleted = 0 ORDER BY date DESC, km DESC")
+    fun observe(garageId: String): Flow<List<OdometerEntity>>
+
+    @Upsert suspend fun upsert(item: OdometerEntity)
+
+    @Query("SELECT * FROM odometer WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<OdometerEntity>
+}

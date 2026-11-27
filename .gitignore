@@ -1,0 +1,17 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.keystore
+*.jks
+/keystore.properties
+/.claude/settings.local.json
+# Modelos 3D comprados (licencia personal): no se publican en el repo
+/app/src/main/assets/models/*_custom.glb
+/app/src/main/assets/models/*_custom.json

@@ -1,0 +1,148 @@
+package com.mipassat.app.feature.dashboard
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mipassat.app.core.util.Format
+import com.mipassat.app.data.repository.GarageData
+import com.mipassat.app.data.repository.GarageRepository
+import com.mipassat.app.data.settings.FuelType
+import com.mipassat.app.data.settings.SettingsRepository
+import com.mipassat.app.domain.CarZone
+import com.mipassat.app.domain.FuelEstimate
+import com.mipassat.app.domain.FuelModel
+import com.mipassat.app.domain.MaintenanceCalculator
+import com.mipassat.app.domain.MaintenanceStatus
+import com.mipassat.app.domain.MaintenanceType
+import com.mipassat.app.domain.Status
+import com.mipassat.app.feature.dashboard.car3d.Callout
+import com.mipassat.app.feature.dashboard.car3d.Hotspot
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
+
+data class DashboardState(
+    val loading: Boolean = true,
+    val plate: String = SettingsRepository.DEFAULT_PLATE,
+    val currentKm: Int? = null,
+    val fuel: FuelEstimate? = null,
+    val nextMaintenance: MaintenanceStatus? = null,
+    val monthSpend: Double = 0.0,
+    val zoneStatus: Map<CarZone, Status> = emptyMap(),
+    val callouts: List<Callout> = emptyList(),
+    val needsSetup: Boolean = false,
+    val focused: Hotspot? = null,
+    val refuelSweep: Int = 0,
+)
+
+@HiltViewModel
+class DashboardViewModel @Inject constructor(
+    private val repo: GarageRepository,
+    private val settings: SettingsRepository,
+) : ViewModel() {
+
+    private val focused = MutableStateFlow<Hotspot?>(null)
+    private val sweep = MutableStateFlow(0)
+    private var lastRefuelCount = -1
+
+    init {
+        viewModelScope.launch { settings.ensureGarageId() }
+    }
+
+    val state: StateFlow<DashboardState> = combine(repo.data, focused, sweep) { data, f, s -> build(data, f, s) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardState())
+
+    fun focus(h: Hotspot) { focused.value = h }
+    fun clearFocus() { focused.value = null }
+
+    /** Datos iniciales: km actuales y nivel aproximado del depósito. */
+    fun saveSetup(km: Int, fuelLevel: Float) = viewModelScope.launch {
+        repo.setOdometer(km)
+        settings.setFuelAnchor(fuelLevel.toDouble(), LocalDate.now().toEpochDay())
+    }
+
+    private fun build(d: GarageData, f: Hotspot?, s: Int): DashboardState {
+        val today = LocalDate.now()
+        val km = d.currentKm
+        val defaultL100 = if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2
+        val fuel = FuelModel.estimate(
+            refuels = d.refuels,
+            capacityL = d.settings.tankCapacityL,
+            anchorLevel = d.settings.fuelAnchorLevel,
+            anchorDay = d.settings.fuelAnchorDate,
+            today = today.toEpochDay(),
+            defaultLitersPer100 = defaultL100,
+        )
+        val statuses = MaintenanceCalculator.compute(d.maintenance, d.intervals, km, today)
+        val next = statuses.filter { it.progress != null }.maxByOrNull { it.progress!! }
+
+        val monthStart = today.withDayOfMonth(1).toEpochDay()
+        val monthSpend = d.refuels.filter { it.date >= monthStart }.sumOf { it.total } +
+            d.maintenance.filter { it.date >= monthStart }.sumOf { it.cost ?: 0.0 } +
+            d.expenses.filter { it.date >= monthStart }.sumOf { it.amount }
+
+        val fuelStatus = when {
+            fuel.levelNow == null -> Status.UNKNOWN
+            fuel.levelNow < 0.12 -> Status.OVERDUE
+            fuel.levelNow < 0.25 -> Status.SOON
+            else -> Status.OK
+        }
+        val zones = CarZone.entries.associateWith { MaintenanceCalculator.zoneStatus(statuses, it) }
+            .toMutableMap().apply { this[CarZone.FUEL] = fuelStatus }
+
+        // Lanza el barrido de luz cuando aparece un repostaje nuevo.
+        if (lastRefuelCount >= 0 && d.refuels.size > lastRefuelCount) sweep.value = s + 1
+        lastRefuelCount = d.refuels.size
+
+        return DashboardState(
+            loading = false,
+            plate = d.settings.plate,
+            currentKm = km,
+            fuel = fuel,
+            nextMaintenance = next,
+            monthSpend = monthSpend,
+            zoneStatus = zones,
+            callouts = callouts(statuses, fuel, fuelStatus, km, d.settings.plate),
+            needsSetup = km == null && fuel.levelNow == null,
+            focused = f,
+            refuelSweep = s,
+        )
+    }
+
+    private fun callouts(st: List<MaintenanceStatus>, fuel: FuelEstimate, fuelStatus: Status, km: Int?, plate: String): List<Callout> {
+        val tires = st.filter { it.type == MaintenanceType.NEUMATICOS_DELANTEROS || it.type == MaintenanceType.NEUMATICOS_TRASEROS }
+            .filter { it.last != null }.maxByOrNull { it.last!!.date }
+        val oil = st.first { it.type == MaintenanceType.ACEITE }
+        return listOf(
+            Callout(
+                CarZone.ENGINE, "Motor · aceite",
+                oil.last?.let { Format.date(it.date) } ?: "Sin registro",
+                oil.kmLeft?.let { if (it >= 0) "Faltan ${Format.km(it)} km" else "Pasado ${Format.km(-it)} km" }
+                    ?: oil.dueDate?.let { "Antes del ${Format.date(it)}" } ?: "Toca para añadir",
+                oil.status,
+            ),
+            Callout(
+                CarZone.TIRES, "Neumáticos",
+                tires?.last?.let { Format.date(it.date) } ?: "Sin registro",
+                tires?.last?.odometerKm?.let { "A los ${Format.km(it)} km" } ?: "Toca para ver historial",
+                MaintenanceCalculator.zoneStatus(st, CarZone.TIRES),
+            ),
+            Callout(
+                CarZone.FUEL, "Depósito",
+                fuel.levelNow?.let { "${(it * 100).toInt()} % · ${"%.0f".format(fuel.litersNow)} L" } ?: "Sin datos",
+                fuel.nextRefuelDay?.let { d ->
+                    val days = ChronoUnit.DAYS.between(LocalDate.now(), LocalDate.ofEpochDay(d))
+                    if (days <= 0) "Reposta hoy" else "Repostar en ~$days días"
+                } ?: "Indica el nivel en Ajustes",
+                fuelStatus,
+            ),
+            Callout(CarZone.DOCUMENTS, plate, km?.let { "${Format.km(it)} km" } ?: "— km", "VW Passat B8 · 2015", Status.UNKNOWN),
+        )
+    }
+}
