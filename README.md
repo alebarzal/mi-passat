@@ -10,7 +10,7 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 |---|---|---|
 | 1 | Esqueleto, datos locales, modelo 3D, dashboard HUD, depósito animado | **Hecha** |
 | 2 | Mantenimiento: registros, intervalos, barras de progreso, notificaciones | **Hecha** |
-| 3 | Repostajes manuales y estadísticas | Pendiente |
+| 3 | Repostajes manuales y estadísticas | **Hecha** |
 | 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | Pendiente |
 | 5 | Supabase: sincronización, código para compartir el garaje, JSON | Pendiente |
 | 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |

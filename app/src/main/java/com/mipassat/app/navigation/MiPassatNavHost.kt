@@ -34,7 +34,7 @@ import com.mipassat.app.domain.CarZone
 import com.mipassat.app.feature.dashboard.DashboardScreen
 import com.mipassat.app.feature.maintenance.MaintenanceScreen
 import com.mipassat.app.feature.update.UpdateDialogs
-import com.mipassat.app.feature.placeholder.PhaseScreen
+import com.mipassat.app.feature.fuel.FuelScreen
 import com.mipassat.app.feature.settings.SettingsScreen
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -98,13 +98,7 @@ fun MiPassatNavHost() {
                     val zone = e.arguments?.getString("zona")?.let { z -> CarZone.entries.firstOrNull { it.name == z } }
                     MaintenanceScreen(initialZone = zone)
                 }
-                composable(Tab.FUEL.route) {
-                    PhaseScreen(
-                        title = "Combustible",
-                        phase = 3,
-                        description = "Repostajes manuales con litros, precio, gasolinera y km; después, detección automática por notificaciones del banco e importación de extractos.",
-                    )
-                }
+                composable(Tab.FUEL.route) { FuelScreen() }
                 composable(Tab.SETTINGS.route) { SettingsScreen() }
             }
             // Aviso de versión nueva en GitHub y novedades tras actualizar.

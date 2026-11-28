@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.4.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Combustible: registro de repostajes (litros, €/L e importe se calculan entre sí), gasolinera, km y depósito lleno",
+      "Estadísticas: gasto mensual por categoría, curva del depósito día a día, consumo y precio por litro con su evolución",
+      "Parking y peajes: registro manual y suma en las estadísticas",
+      "Las líneas de las tarjetas del coche se colocan sin cruzarse ni volver atrás, y las tarjetas se deslizan al girar"
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "28 nov 2026",
     "changes": [

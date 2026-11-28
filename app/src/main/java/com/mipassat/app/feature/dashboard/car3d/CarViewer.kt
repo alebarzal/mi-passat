@@ -258,6 +258,7 @@ fun CarViewer(
     )
     val focusedState by rememberUpdatedState(focused)
     val textMeasurer = rememberTextMeasurer()
+    val calloutLayout = remember { CalloutLayout() }
 
     Box(modifier.onSizeChanged { viewSize = it }) {
         Scene(
@@ -415,25 +416,20 @@ fun CarViewer(
             // 7) Líneas desplegables hacia las tarjetas.
             val ci = calloutsIn.value
             if (ci > 0f) {
-                // Cada tarjeta va al lado de la pantalla donde está su punto, así las líneas no se cruzan.
                 val placed = callouts.mapNotNull { c ->
                     val h = calloutHotspot(c.zone, proj, hud) ?: return@mapNotNull null
                     val a = proj.toScreen(hotspotPosition(hud, h, proj)) ?: return@mapNotNull null
                     Triple(c, h, a)
                 }
-                val (topRow, bottomRow) = placed.partition { it.first.zone == CarZone.ENGINE || it.first.zone == CarZone.FUEL }
-                val slots = mutableMapOf<CarZone, Slot>()
-                fun assign(row: List<Triple<Callout, Hotspot, Offset>>, l: Slot, r: Slot) {
-                    val sorted = row.sortedBy { it.third.x }
-                    sorted.forEachIndexed { i, t -> slots[t.first.zone] = if (sorted.size == 1) (if (t.third.x < size.width / 2) l else r) else if (i == 0) l else r }
-                }
-                assign(topRow, Slot.TOP_LEFT, Slot.TOP_RIGHT)
-                assign(bottomRow, Slot.BOTTOM_LEFT, Slot.BOTTOM_RIGHT)
-                placed.forEachIndexed { i, (c, h, _) ->
+                // Esquina de cada tarjeta: la combinación con líneas más cortas, sin cruces ni pasar por
+                // encima de otra tarjeta; solo se cambia si mejora claramente (si no, bailan al girar).
+                calloutLayout.assign(placed.map { it.first.zone to it.third }, size, this)
+                placed.forEachIndexed { i, (c, h, a) ->
                     val visible = focused == null || focused.zone == c.zone
                     val stagger = ((ci - i * 0.12f) / 0.64f).coerceIn(0f, 1f)
                     if (stagger <= 0f) return@forEachIndexed
-                    drawCallout(textMeasurer, proj, hud, h, c, slots[c.zone] ?: slotFor(c.zone), stagger, if (visible) 1f else 0.18f)
+                    val rect = calloutLayout.rectFor(c.zone, size, this) ?: return@forEachIndexed
+                    drawCallout(textMeasurer, c, a, rect, calloutRoute(a, rect, size, this), stagger, if (visible) 1f else 0.18f)
                 }
             }
         }
@@ -537,29 +533,107 @@ private fun DrawScope.drawWireframe(hud: CarHudModel, proj: Projection, progress
     }
 }
 
+/** Rectángulo de la tarjeta en cada esquina del visor. */
+private fun slotRect(slot: Slot, size: Size, d: androidx.compose.ui.unit.Density): Rect = with(d) {
+    val pad = 12.dp.toPx(); val cardW = 142.dp.toPx(); val cardH = 56.dp.toPx()
+    val left = slot == Slot.TOP_LEFT || slot == Slot.BOTTOM_LEFT
+    val top = slot == Slot.TOP_LEFT || slot == Slot.TOP_RIGHT
+    val x = if (left) pad else size.width - pad - cardW
+    val y = if (top) pad + 4.dp.toPx() else size.height - pad - cardH - 6.dp.toPx()
+    Rect(x, y, x + cardW, y + cardH)
+}
+
+/**
+ * Recorrido de la línea desde el punto del coche hasta la tarjeta, sin volver hacia atrás:
+ * - Si el punto queda al lado de la tarjeta, diagonal hasta un codo y entrada horizontal por el lateral.
+ * - Si queda encima o debajo, diagonal hasta un codo y entrada vertical por arriba o por abajo.
+ */
+private fun calloutRoute(anchor: Offset, rect: Rect, size: Size, d: androidx.compose.ui.unit.Density): List<Offset> = with(d) {
+    val leftCard = rect.center.x < size.width / 2
+    val reach = 22.dp.toPx()
+    val sideX = if (leftCard) rect.right else rect.left
+    val beside = if (leftCard) anchor.x > rect.right + reach * 1.2f else anchor.x < rect.left - reach * 1.2f
+    if (beside) {
+        val y = rect.center.y
+        listOf(anchor, Offset(sideX + if (leftCard) reach else -reach, y), Offset(sideX, y))
+    } else {
+        val x = anchor.x.coerceIn(rect.left + 18.dp.toPx(), rect.right - 18.dp.toPx())
+        val above = anchor.y < rect.top
+        val edgeY = if (above) rect.top else rect.bottom
+        listOf(anchor, Offset(x, edgeY + if (above) -18.dp.toPx() else 18.dp.toPx()), Offset(x, edgeY))
+    }
+}
+
+private fun cross(a: Offset, b: Offset, c: Offset, d: Offset): Boolean {
+    fun o(p: Offset, q: Offset, r: Offset) = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+    val o1 = o(a, b, c); val o2 = o(a, b, d); val o3 = o(c, d, a); val o4 = o(c, d, b)
+    return (o1 > 0) != (o2 > 0) && (o3 > 0) != (o4 > 0)
+}
+
+private fun segmentHitsRect(a: Offset, b: Offset, r: Rect): Boolean {
+    if (r.contains(a) || r.contains(b)) return true
+    val corners = listOf(r.topLeft, r.topRight, r.bottomRight, r.bottomLeft)
+    return corners.indices.any { cross(a, b, corners[it], corners[(it + 1) % 4]) }
+}
+
+/**
+ * Reparto de tarjetas en las cuatro esquinas. Prueba todas las combinaciones (como mucho 24) y
+ * puntúa: longitud de las líneas + fuerte penalización por cruces y por pasar sobre otra tarjeta.
+ * Las tarjetas se deslizan hacia su esquina (sin saltos) y solo cambian si la mejora es clara.
+ */
+private class CalloutLayout {
+    private val slots = mutableMapOf<CarZone, Slot>()
+    private val pos = mutableMapOf<CarZone, Offset>()
+
+    private fun cost(items: List<Pair<CarZone, Offset>>, assign: Map<CarZone, Slot>, size: Size, d: androidx.compose.ui.unit.Density): Float {
+        val routes = items.map { (z, a) -> z to calloutRoute(a, slotRect(assign.getValue(z), size, d), size, d) }
+        val rects = assign.mapValues { slotRect(it.value, size, d) }
+        var c = 0f
+        routes.forEach { (_, r) -> r.zipWithNext().forEach { (p, q) -> c += (q - p).getDistance() } }
+        for (i in routes.indices) for (j in i + 1 until routes.size) {
+            val ri = routes[i].second.zipWithNext(); val rj = routes[j].second.zipWithNext()
+            if (ri.any { (a, b) -> rj.any { (c2, d2) -> cross(a, b, c2, d2) } }) c += 10_000f
+        }
+        routes.forEach { (z, r) ->
+            rects.filterKeys { it != z }.values.forEach { rect -> if (r.zipWithNext().any { (a, b) -> segmentHitsRect(a, b, rect) }) c += 3_000f }
+        }
+        return c
+    }
+
+    fun assign(items: List<Pair<CarZone, Offset>>, size: Size, d: androidx.compose.ui.unit.Density) {
+        if (items.isEmpty()) return
+        fun perms(left: List<Slot>, k: Int): List<List<Slot>> =
+            if (k == 0) listOf(emptyList()) else left.flatMap { s -> perms(left - s, k - 1).map { listOf(s) + it } }
+        val options = perms(Slot.entries, items.size.coerceAtMost(4)).map { p -> items.map { it.first }.zip(p).toMap() }
+        val best = options.minBy { cost(items, it, size, d) }
+        val current = items.map { it.first }.takeIf { zs -> zs.all { it in slots } && zs.map { slots[it] }.toSet().size == zs.size }
+            ?.associateWith { slots.getValue(it) }
+        val keep = current != null && cost(items, current, size, d) <= cost(items, best, size, d) * 1.25f + 40f
+        if (!keep) slots.putAll(best)
+    }
+
+    /** Posición actual de la tarjeta, deslizándose un tramo cada fotograma hacia su esquina. */
+    fun rectFor(zone: CarZone, size: Size, d: androidx.compose.ui.unit.Density): Rect? {
+        val target = slotRect(slots[zone] ?: return null, size, d)
+        val p = pos[zone]?.let { it + (target.topLeft - it) * 0.18f } ?: target.topLeft
+        pos[zone] = p
+        return Rect(p, target.size)
+    }
+}
+
 private fun DrawScope.drawCallout(
     tm: TextMeasurer,
-    proj: Projection,
-    hud: CarHudModel,
-    h: Hotspot,
     c: Callout,
-    slot: Slot,
+    anchor: Offset,
+    rect: Rect,
+    route: List<Offset>,
     progress: Float,
     alpha: Float,
 ) {
-    val anchor = proj.toScreen(hotspotPosition(hud, h, proj)) ?: return
-    val pad = 12.dp.toPx()
-    val cardW = 142.dp.toPx()
-    val cardH = 56.dp.toPx()
-    val left = slot == Slot.TOP_LEFT || slot == Slot.BOTTOM_LEFT
-    val top = slot == Slot.TOP_LEFT || slot == Slot.TOP_RIGHT
-    val cardX = if (left) pad else size.width - pad - cardW
-    val cardY = if (top) pad + 4.dp.toPx() else size.height - pad - cardH - 6.dp.toPx()
-    val edge = Offset(if (left) cardX + cardW else cardX, cardY + cardH / 2)
-    val elbow = Offset(edge.x + (if (left) 1 else -1) * 22.dp.toPx(), edge.y)
+    val cardX = rect.left; val cardY = rect.top; val cardW = rect.width; val cardH = rect.height
 
     val color = if (c.status == Status.UNKNOWN) Hud.Cyan else Hud.status(c.status)
-    val path = Path().apply { moveTo(anchor.x, anchor.y); lineTo(elbow.x, elbow.y); lineTo(edge.x, edge.y) }
+    val path = Path().apply { moveTo(route[0].x, route[0].y); route.drop(1).forEach { lineTo(it.x, it.y) } }
     val lineP = (progress / 0.6f).coerceIn(0f, 1f)
     val measure = PathMeasure().apply { setPath(path, false) }
     val seg = Path()
@@ -570,7 +644,6 @@ private fun DrawScope.drawCallout(
 
     val cardA = ((progress - 0.55f) / 0.45f).coerceIn(0f, 1f) * alpha
     if (cardA <= 0f) return
-    val rect = Rect(cardX, cardY, cardX + cardW, cardY + cardH)
     drawRoundRect(Color(0xE00A131C).copy(alpha = 0.88f * cardA), rect.topLeft, rect.size, CornerRadius(10.dp.toPx()))
     drawRoundRect(color.copy(alpha = 0.55f * cardA), rect.topLeft, rect.size, CornerRadius(10.dp.toPx()), style = Stroke(1.dp.toPx()))
     val inner = (cardW - 20.dp.toPx()).toInt()
