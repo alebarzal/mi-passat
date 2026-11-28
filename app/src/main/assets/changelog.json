@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.12.1",
+    "date": "28 nov 2026",
+    "changes": [
+      "Con el capó abierto, cada pieza tiene su tarjeta con línea desplegable, como las del coche: estado, lo que falta y el último cambio",
+      "Las tarjetas se colocan a los lados sin cruzarse y se mueven al girar el coche; tocarlas elige la pieza",
+      "El visor crece con el capó abierto para que quepan"
+    ]
+  },
+  {
     "version": "0.12.0",
     "date": "28 nov 2026",
     "changes": [

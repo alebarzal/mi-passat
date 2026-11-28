@@ -92,7 +92,7 @@ private val SceneBlack = Color.Black
  *
  * @param focused zona enfocada (zoom de cámara y atenuación del resto) o null.
  * @param sweepKey cambia de valor para lanzar el barrido de luz (p. ej. al registrar un repostaje).
- * @param bayStatus estado de cada pieza del vano motor: con el capó abierto se ven como puntos tocables.
+ * @param bayCards tarjeta de cada pieza del vano motor: con el capó abierto se ven con su línea, como las del coche.
  * @param selectedPart pieza del vano resaltada, o null.
  */
 @Composable
@@ -104,7 +104,7 @@ fun CarViewer(
     onClearFocus: () -> Unit,
     modifier: Modifier = Modifier,
     sweepKey: Int = 0,
-    bayStatus: Map<EnginePart, Status> = emptyMap(),
+    bayCards: Map<EnginePart, Callout> = emptyMap(),
     selectedPart: EnginePart? = null,
     onEnginePart: (EnginePart) -> Unit = {},
 ) {
@@ -265,6 +265,7 @@ fun CarViewer(
     val onPart by rememberUpdatedState(onEnginePart)
     val textMeasurer = rememberTextMeasurer()
     val calloutLayout = remember { CalloutLayout() }
+    val bayLayout = remember { BayLayout() }
 
     Box(modifier.onSizeChanged { viewSize = it }) {
         Scene(
@@ -348,6 +349,8 @@ fun CarViewer(
                         val touch = with(density) { 44.dp.toPx() }
                         // Con el capó abierto, primero las piezas del vano.
                         if (focusedState == Hotspot.HOOD && hoodOpen.value > BAY_VISIBLE_FROM) {
+                            // La tarjeta de una pieza también la elige.
+                            bayLayout.hit(tap)?.let { onPart(it); return@detectTapGestures }
                             val part = EnginePart.entries
                                 .mapNotNull { pt -> proj.toScreen(hud.position(pt))?.let { pt to (it - tap).getDistance() } }
                                 .filter { it.second < touch * 0.75f }
@@ -435,7 +438,7 @@ fun CarViewer(
             }
 
             // 6b) Piezas del vano con su rótulo; la elegida, resaltada.
-            if (bayA > 0f) drawEngineBay(textMeasurer, hud, proj, bayStatus, selectedPart, bayA, pulse)
+            if (bayA > 0f) drawEngineBay(textMeasurer, hud, proj, bayCards, selectedPart, bayA, pulse, bayLayout) else bayLayout.reset()
 
             // 7) Líneas desplegables hacia las tarjetas.
             val ci = calloutsIn.value
@@ -650,45 +653,82 @@ private class CalloutLayout {
 }
 
 /**
- * Puntos de las piezas del vano motor con su rótulo. El rótulo va hacia fuera (a la izquierda de los
- * puntos de la mitad izquierda y a la derecha de los otros) para no tapar el motor.
+ * Tarjetas de las piezas del vano motor, como las del coche: dos columnas en los laterales del visor
+ * y una línea desplegable desde cada pieza. Las piezas de la mitad izquierda van a la columna
+ * izquierda y se ordenan de arriba abajo según su altura en pantalla, así las líneas no se cruzan.
+ * Las tarjetas se deslizan a su sitio al girar el coche y se pueden tocar ([hit]).
  */
+private class BayLayout {
+    private val pos = mutableMapOf<EnginePart, Offset>()
+    /** Rectángulos de la última vez que se dibujaron (para saber qué tarjeta se toca). */
+    val rects = mutableMapOf<EnginePart, Rect>()
+
+    fun place(anchors: Map<EnginePart, Offset>, size: Size, d: androidx.compose.ui.unit.Density): Map<EnginePart, Rect> = with(d) {
+        val w = BAY_CARD_W.dp.toPx(); val h = BAY_CARD_H.dp.toPx(); val pad = 8.dp.toPx()
+        // Mitad y mitad por posición horizontal (la columna izquierda se lleva la que sobre).
+        val byX = anchors.entries.sortedBy { it.value.x }
+        val leftN = (byX.size + 1) / 2
+        val columns = listOf(byX.take(leftN) to true, byX.drop(leftN) to false)
+        val out = mutableMapOf<EnginePart, Rect>()
+        for ((items, left) in columns) {
+            val sorted = items.sortedBy { it.value.y }
+            if (sorted.isEmpty()) continue
+            val gap = ((size.height - pad * 2 - h * sorted.size) / (sorted.size - 1).coerceAtLeast(1)).coerceIn(4.dp.toPx(), 14.dp.toPx())
+            val total = h * sorted.size + gap * (sorted.size - 1)
+            val top = ((size.height - total) / 2).coerceAtLeast(pad)
+            sorted.forEachIndexed { i, (part, _) ->
+                val target = Offset(if (left) pad else size.width - pad - w, top + i * (h + gap))
+                val p = pos[part]?.let { it + (target - it) * 0.2f } ?: target
+                pos[part] = p
+                out[part] = Rect(p, Size(w, h))
+            }
+        }
+        rects.clear(); rects.putAll(out)
+        out
+    }
+
+    fun hit(tap: Offset): EnginePart? = rects.entries.firstOrNull { it.value.contains(tap) }?.key
+    fun reset() { pos.clear(); rects.clear() }
+}
+
+/** Ancho y alto (dp) de las tarjetas del vano: más pequeñas que las del coche, caben 5 por columna. */
+private const val BAY_CARD_W = 112
+private const val BAY_CARD_H = 46
+
 private fun DrawScope.drawEngineBay(
     tm: TextMeasurer,
     hud: CarHudModel,
     proj: Projection,
-    status: Map<EnginePart, Status>,
+    cards: Map<EnginePart, Callout>,
     selected: EnginePart?,
-    alpha: Float,
+    progress: Float,
     pulse: Float,
+    layout: BayLayout,
 ) {
-    val r = 4.5.dp.toPx()
-    val pad = 6.dp.toPx()
-    for (part in EnginePart.entries) {
-        val s = proj.toScreen(hud.position(part)) ?: continue
-        val st = status[part] ?: Status.UNKNOWN
-        val col = if (st == Status.UNKNOWN) Hud.Cyan else Hud.status(st)
+    val anchors = EnginePart.entries.mapNotNull { p -> proj.toScreen(hud.position(p))?.let { p to it } }.toMap()
+    val rects = layout.place(anchors, size, this)
+    // Orden de aparición: de arriba abajo, alternando columnas.
+    val order = rects.entries.sortedBy { it.value.top }.map { it.key }
+    order.forEachIndexed { i, part ->
+        val anchor = anchors[part] ?: return@forEachIndexed
+        val rect = rects[part] ?: return@forEachIndexed
+        val c = cards[part] ?: Callout(CarZone.ENGINE, part.short, "—", "", Status.UNKNOWN)
         val isSel = part == selected
-        val a = alpha * if (selected == null || isSel) 1f else 0.55f
-        if (isSel) drawCircle(col.copy(alpha = (1f - pulse) * 0.6f * a), radius = r * (1.6f + pulse * 2.6f), center = s)
-        else if (st == Status.SOON || st == Status.OVERDUE) drawCircle(col.copy(alpha = (1f - pulse) * 0.4f * a), radius = r * (1.3f + pulse * 1.8f), center = s)
-        drawCircle(Color.Black.copy(alpha = 0.55f * a), radius = r * 1.9f, center = s)
-        drawCircle(col.copy(alpha = a), radius = r, center = s, style = Stroke(1.5.dp.toPx()))
-        drawCircle(col.copy(alpha = a), radius = r * 0.45f, center = s)
-
-        val text = tm.measure(
-            part.short,
-            TextStyle(color = (if (isSel) Hud.Text else Hud.Text.copy(alpha = 0.85f)).copy(alpha = a),
-                fontSize = if (isSel) 11.sp else 9.5.sp, fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium),
-            maxLines = 1,
-        )
-        val w = text.size.width + pad * 2; val h = text.size.height + pad * 0.8f
-        val toLeft = s.x < size.width / 2
-        val x = (if (toLeft) s.x - r * 2.2f - w else s.x + r * 2.2f).coerceIn(2f, size.width - w - 2f)
-        val y = (s.y - h / 2).coerceIn(2f, size.height - h - 2f)
-        drawRoundRect(Color(0xE00A131C).copy(alpha = 0.85f * a), Offset(x, y), Size(w, h), CornerRadius(h / 2))
-        drawRoundRect(col.copy(alpha = (if (isSel) 0.9f else 0.45f) * a), Offset(x, y), Size(w, h), CornerRadius(h / 2), style = Stroke(1.dp.toPx()))
-        drawText(text, topLeft = Offset(x + pad, y + pad * 0.4f))
+        val stagger = ((progress - i * 0.06f) / 0.55f).coerceIn(0f, 1f)
+        if (stagger <= 0f) return@forEachIndexed
+        val alpha = if (selected == null || isSel) 1f else 0.4f
+        val col = if (c.status == Status.UNKNOWN) Hud.Cyan else Hud.status(c.status)
+        // Punto de la pieza: late si es la elegida o si pide atención.
+        val r = 4.dp.toPx()
+        if (isSel) drawCircle(col.copy(alpha = (1f - pulse) * 0.6f), radius = r * (1.6f + pulse * 2.6f), center = anchor)
+        else if (c.status == Status.SOON || c.status == Status.OVERDUE) drawCircle(col.copy(alpha = (1f - pulse) * 0.4f * alpha), radius = r * (1.3f + pulse * 1.8f), center = anchor)
+        drawCircle(Color.Black.copy(alpha = 0.5f * alpha * stagger), radius = r * 1.9f, center = anchor)
+        drawCircle(col.copy(alpha = alpha * stagger), radius = r, center = anchor, style = Stroke(1.4.dp.toPx()))
+        // Siempre entrando por el lateral interior de la tarjeta: en vertical cruzaría las de la columna.
+        val leftCard = rect.center.x < size.width / 2
+        val sideX = if (leftCard) rect.right else rect.left
+        val elbow = Offset(sideX + (if (leftCard) 1 else -1) * 16.dp.toPx(), rect.center.y)
+        drawCallout(tm, c, anchor, rect, listOf(anchor, elbow, Offset(sideX, rect.center.y)), stagger, alpha, compact = true, highlight = isSel)
     }
 }
 
@@ -700,8 +740,12 @@ private fun DrawScope.drawCallout(
     route: List<Offset>,
     progress: Float,
     alpha: Float,
+    /** Tarjeta pequeña (piezas del vano motor). */
+    compact: Boolean = false,
+    /** Borde y fondo más marcados (pieza elegida). */
+    highlight: Boolean = false,
 ) {
-    val cardX = rect.left; val cardY = rect.top; val cardW = rect.width; val cardH = rect.height
+    val cardX = rect.left; val cardY = rect.top; val cardW = rect.width
 
     val color = if (c.status == Status.UNKNOWN) Hud.Cyan else Hud.status(c.status)
     val path = Path().apply { moveTo(route[0].x, route[0].y); route.drop(1).forEach { lineTo(it.x, it.y) } }
@@ -709,30 +753,37 @@ private fun DrawScope.drawCallout(
     val measure = PathMeasure().apply { setPath(path, false) }
     val seg = Path()
     measure.getSegment(0f, measure.length * lineP, seg, true)
-    drawPath(seg, color.copy(alpha = 0.22f * alpha), style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
-    drawPath(seg, color.copy(alpha = 0.95f * alpha), style = Stroke(1.2.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(seg, color.copy(alpha = 0.22f * alpha), style = Stroke((if (compact) 4 else 5).dp.toPx(), cap = StrokeCap.Round))
+    drawPath(seg, color.copy(alpha = 0.95f * alpha), style = Stroke((if (highlight) 1.8 else if (compact) 1.0 else 1.2).dp.toPx(), cap = StrokeCap.Round))
     drawCircle(color.copy(alpha = alpha), radius = 2.5.dp.toPx(), center = anchor)
 
     val cardA = ((progress - 0.55f) / 0.45f).coerceIn(0f, 1f) * alpha
     if (cardA <= 0f) return
-    drawRoundRect(Color(0xE00A131C).copy(alpha = 0.88f * cardA), rect.topLeft, rect.size, CornerRadius(10.dp.toPx()))
-    drawRoundRect(color.copy(alpha = 0.55f * cardA), rect.topLeft, rect.size, CornerRadius(10.dp.toPx()), style = Stroke(1.dp.toPx()))
-    val inner = (cardW - 20.dp.toPx()).toInt()
-    val textX = cardX + 10.dp.toPx()
+    val corner = CornerRadius((if (compact) 8 else 10).dp.toPx())
+    drawRoundRect(Color(0xE00A131C).copy(alpha = 0.88f * cardA), rect.topLeft, rect.size, corner)
+    if (highlight) drawRoundRect(color.copy(alpha = 0.14f * cardA), rect.topLeft, rect.size, corner)
+    drawRoundRect(color.copy(alpha = (if (highlight) 0.95f else 0.55f) * cardA), rect.topLeft, rect.size, corner,
+        style = Stroke((if (highlight) 1.6 else 1.0).dp.toPx()))
+    val padX = (if (compact) 8 else 10).dp.toPx()
+    val inner = (cardW - padX * 2).toInt()
+    val textX = cardX + padX
+    // Medidas de texto: normal (56 dp de alto) o compacta (46 dp).
+    val (titleSp, valueSp, detailSp) = if (compact) Triple(8.sp, 12.5.sp, 9.sp) else Triple(9.sp, 15.sp, 10.sp)
+    val (titleY, valueY, detailY) = if (compact) Triple(5, 15, 31) else Triple(7, 19, 38)
     drawText(
-        tm.measure(c.title.uppercase(), TextStyle(color = Hud.TextMuted.copy(alpha = cardA), fontSize = 9.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Medium),
+        tm.measure(c.title.uppercase(), TextStyle(color = Hud.TextMuted.copy(alpha = cardA), fontSize = titleSp, letterSpacing = 1.sp, fontWeight = FontWeight.Medium),
             maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = inner)),
-        topLeft = Offset(textX, cardY + 7.dp.toPx()),
+        topLeft = Offset(textX, cardY + titleY.dp.toPx()),
     )
     drawText(
-        tm.measure(c.value, TextStyle(color = Hud.Text.copy(alpha = cardA), fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+        tm.measure(c.value, TextStyle(color = Hud.Text.copy(alpha = cardA), fontSize = valueSp, fontWeight = FontWeight.SemiBold),
             maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = inner)),
-        topLeft = Offset(textX, cardY + 19.dp.toPx()),
+        topLeft = Offset(textX, cardY + valueY.dp.toPx()),
     )
     drawText(
-        tm.measure(c.detail, TextStyle(color = color.copy(alpha = 0.9f * cardA), fontSize = 10.sp),
+        tm.measure(c.detail, TextStyle(color = color.copy(alpha = 0.9f * cardA), fontSize = detailSp),
             maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = Constraints(maxWidth = inner)),
-        topLeft = Offset(textX, cardY + 38.dp.toPx()),
+        topLeft = Offset(textX, cardY + detailY.dp.toPx()),
     )
 }
 

@@ -100,10 +100,23 @@ fun DashboardScreen(
             onHotspot = vm::focus,
             onClearFocus = vm::clearFocus,
             sweepKey = s.refuelSweep,
-            bayStatus = s.engineBay.associate { it.part to it.status.status },
+            bayCards = s.engineBay.associate { item ->
+                val st = item.status
+                item.part to com.mipassat.app.feature.dashboard.car3d.Callout(
+                    CarZone.ENGINE, item.part.short, shortRemaining(st),
+                    st.last?.let { "Último ${Format.date(it.date)}" } ?: "Toca para añadir",
+                    st.status,
+                )
+            },
             selectedPart = s.selectedPart,
             onEnginePart = vm::selectPart,
-            modifier = Modifier.fillMaxWidth().height(380.dp),
+            // Con el capó abierto el visor crece para que quepan las tarjetas de las piezas.
+            modifier = Modifier.fillMaxWidth().height(
+                androidx.compose.animation.core.animateDpAsState(
+                    if (s.focused == Hotspot.HOOD) 470.dp else 380.dp,
+                    androidx.compose.animation.core.tween(600), label = "alto visor",
+                ).value,
+            ),
         )
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Vano motor: tarjetas</title>
+<style>html,body{margin:0;background:#000}#w{position:relative;width:411px;height:470px}canvas{position:absolute;left:0;top:0}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+</head><body><div id="w"></div>
+<script type="module">
+// Maqueta del visor con el capó abierto (mismo encuadre y reparto de tarjetas que CarViewer.kt),
+// para revisar en el ordenador. node tools/passat-model/serve.mjs y abre /tools/passat-model/preview-bay.html
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+const W = 411, H = 470, q = new URLSearchParams(location.search);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping;
+document.getElementById('w').appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0);
+const pmrem = new THREE.PMREMGenerator(r);
+new RGBELoader().load('../../app/src/main/assets/environments/studio.hdr', t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pmrem.fromEquirectangular(t).texture; });
+// OrbitCamera.poseFor(HOOD): yaw 1.25, pitch 0.62, distancia 4.9, objetivo (1.65, 0.75, 0); FOV vertical 30°.
+const yaw = Number(q.get('yaw') ?? 1.25), pitch = 0.62, dist = 4.9, tgt = new THREE.Vector3(1.65, 0.75, 0);
+const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+cam.position.set(tgt.x + dist * Math.cos(pitch) * Math.sin(yaw), tgt.y + dist * Math.sin(pitch), tgt.z + dist * Math.cos(pitch) * Math.cos(yaw));
+cam.lookAt(tgt);
+const hud = await (await fetch('../../app/src/main/assets/models/passat_hud_custom.json')).json();
+const parts = [
+  ['bay_oil', 'Aceite', '9.700 km', 'Último 30 dic 2025', 'ok'], ['bay_coolant', 'Refrigerante', 'Sin registro', 'Toca para añadir', 'unk'],
+  ['bay_brake', 'Frenos', '58 días', 'Último 12 ene 2025', 'soon'], ['bay_washer', 'Limpiaparabrisas', '14 días', 'Último 13 jun 2026', 'soon'],
+  ['bay_battery', 'Batería', '3 dic 2028', 'Último 3 dic 2023', 'ok'], ['bay_air', 'Filtro de aire', '1.200 km', 'Último 18 ene 2025', 'soon'],
+  ['bay_fuel_filter', 'Filtro de gasoil', '21.300 km', 'Último 28 mar 2026', 'ok'], ['bay_timing', 'Distribución', '97.000 km', 'Último 28 nov 2022', 'ok'],
+  ['bay_belt', 'Correa accesorios', 'Vencido', 'Último 28 nov 2022', 'over'],
+];
+const color = { ok: '#3DDC97', soon: '#FFB547', over: '#FF5A5F', unk: '#39D0FF' };
+const ov = document.createElement('canvas'); ov.width = W * 2; ov.height = H * 2; ov.style.width = W + 'px'; ov.style.height = H + 'px';
+document.getElementById('w').appendChild(ov); const g = ov.getContext('2d'); g.scale(2, 2);
+function draw() {
+  g.clearRect(0, 0, W, H);
+  const anchors = parts.map(p => { const v = new THREE.Vector3(...hud.hotspots[p[0]]).project(cam); return { p, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; });
+  // BayLayout.place
+  const cw = 112, ch = 46, pad = 8, byX = [...anchors].sort((a, b) => a.x - b.x), leftN = Math.ceil(byX.length / 2);
+  for (const [items, left] of [[byX.slice(0, leftN), true], [byX.slice(leftN), false]]) {
+    const sorted = [...items].sort((a, b) => a.y - b.y);
+    const gap = Math.min(14, Math.max(4, (H - pad * 2 - ch * sorted.length) / Math.max(1, sorted.length - 1)));
+    const top = Math.max(pad, (H - (ch * sorted.length + gap * (sorted.length - 1))) / 2);
+    sorted.forEach((a, i) => { a.rect = { x: left ? pad : W - pad - cw, y: top + i * (ch + gap), w: cw, h: ch }; });
+  }
+  for (const a of anchors) {
+    const c = color[a.p[4]], R = a.rect, leftCard = R.x + R.w / 2 < W / 2, reach = 22, sideX = leftCard ? R.x + R.w : R.x;
+    const y = R.y + R.h / 2, route = [[a.x, a.y], [sideX + (leftCard ? 16 : -16), y], [sideX, y]];
+    g.strokeStyle = c; g.globalAlpha = 0.22; g.lineWidth = 4; g.beginPath(); route.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    g.globalAlpha = 0.95; g.lineWidth = 1; g.stroke();
+    g.beginPath(); g.arc(a.x, a.y, 4, 0, 7); g.lineWidth = 1.4; g.stroke();
+    g.globalAlpha = 0.88; g.fillStyle = '#0A131C'; g.beginPath(); g.roundRect(R.x, R.y, R.w, R.h, 8); g.fill();
+    g.globalAlpha = 0.55; g.lineWidth = 1; g.stroke(); g.globalAlpha = 1;
+    g.font = '500 8px sans-serif'; g.fillStyle = '#8BA0B2'; g.textBaseline = 'top'; g.fillText(a.p[1].toUpperCase(), R.x + 8, R.y + 5);
+    g.font = '600 12.5px sans-serif'; g.fillStyle = '#E7F1F8'; g.fillText(a.p[2], R.x + 8, R.y + 15);
+    g.font = '9px sans-serif'; g.fillStyle = c; g.fillText(a.p[3], R.x + 8, R.y + 31);
+  }
+}
+new GLTFLoader().load('../../app/src/main/assets/models/passat_b8_custom.glb', gl => {
+  const o = gl.scene.getObjectByName('capo'); if (o) o.rotation.z = 52 * Math.PI / 180;
+  scene.add(gl.scene); r.render(scene, cam); draw(); window.loaded = true;
+  (function loop() { requestAnimationFrame(loop); r.render(scene, cam); })();
+});
+</script></body></html>
