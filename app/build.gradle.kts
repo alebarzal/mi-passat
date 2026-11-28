@@ -29,6 +29,10 @@ android {
         versionCode = 3
         versionName = "0.2.1"
 
+        // Solo móviles de 64 bits (todos los actuales): el APK baja de ~57 MB a menos de la mitad,
+        // porque las librerías nativas de Filament no se incluyen para 4 arquitecturas.
+        ndk { abiFilters += "arm64-v8a" }
+
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SUPABASE_ANON_KEY")}\"")
         // Repositorio de GitHub donde se publican las releases (aviso de actualización).
