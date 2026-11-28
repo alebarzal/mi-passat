@@ -358,7 +358,7 @@ private fun lerpAngle(a: Float, b: Float, t: Float): Float {
 private fun hotspotPosition(hud: CarHudModel, h: Hotspot, proj: Projection): FloatArray {
     val p = hud.position(h)
     if (h != Hotspot.PLATE) return p
-    return if (proj.faces(p, h.normal)) p else floatArrayOf(-p[0], 0.47f, p[2])
+    return if (proj.faces(p, h.normal)) p else floatArrayOf(-p[0], 0.43f, p[2])
 }
 
 private fun hotspotNormal(h: Hotspot, proj: Projection, hud: CarHudModel): FloatArray {

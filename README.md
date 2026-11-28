@@ -58,7 +58,7 @@ supabase/schema.sql                  Tablas y políticas RLS para pegar en Supab
 
 ## El dashboard 3D
 
-- **Modelo**: `passat_b8.glb`, una aproximación low-poly del B8 berlina con las cotas reales (4,767 × 1,832 × 1,456 m, batalla 2,791 m, ruedas 215/60 R16). Se genera con `node tools/passat-model/generate.mjs`.
+- **Modelo**: `passat_b8.glb`, recreación del B8 berlina pre-restyling con las cotas reales (4,767 × 1,832 × 1,456 m, batalla 2,791 m, 215/60 R16). Carrocería por secciones con la línea de hombro marcada; faros, parrilla de cuatro barras cromadas con emblema VW, ventanillas con moldura cromada, pilotos partidos, juntas de puertas, manetas, tapa del depósito y matrículas 1829 JHP proyectados sobre la superficie; llantas de 10 radios; pintura gris con barniz (KHR_materials_clearcoat). Se genera con `node tools/passat-model/generate.mjs` (menos de 1 s).
 - **Cámara**: la controla la app (`OrbitCamera`), no el manipulador de SceneView. Así se animan la entrada, la rotación automática en reposo y el zoom a cada zona, y el HUD proyecta sus líneas con la misma matriz que Filament.
 - **HUD** (`CarViewer`): escaneo láser de entrada sobre un wireframe luminoso que se rellena hasta el modelo, puntos interactivos (ruedas, capó, depósito y matrícula) con color de estado y pulso, y líneas desplegables trazo a trazo hacia tarjetas que siguen al coche al girar.
 - **Depósito** (`FuelTank`): cristal translúcido dibujado en Canvas con oleaje, burbujas e inclinación por el sensor de gravedad.
