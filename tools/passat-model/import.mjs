@@ -348,6 +348,9 @@ const PANELS = [
     name: 'puerta_conductor', hinge: [0.99, 0.6, -0.87],
     planes: [plane([-1, 0, 0], 0.175), plane([1, 0, 0], 0.985), plane([0, -1, 0], -0.265), plane([0, 1, 0], 1.32),
       plane([0, 0, 1], -0.6), plane([0.615, 1, 0], 1.555)],
+    // Se quedan en el coche: el cinturón y sus anclajes (pegados al pilar central, por dentro del
+    // guarnecido de la puerta) y lo que asoma por delante de la puerta (salpicadero).
+    keep: (min, max) => ((min[0] + max[0]) / 2 < 0.05 && max[2] > -0.66) || max[0] > 1.03,
   },
 ];
 const dist = (pl, p) => pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d;
@@ -432,7 +435,9 @@ for (const node of root.listScenes()[0].listChildren()) {
       // panel si al menos el 75 % de sus vértices cae dentro.
       for (const comp of components(tris)) {
         const vs = comp.flat();
-        const k = PANELS.findIndex(panel => vs.filter(v => inside(panel, v.p, 0.02)).length >= 0.75 * vs.length);
+        const min = [0, 1, 2].map(j => Math.min(...vs.map(v => v.p[j]))), max = [0, 1, 2].map(j => Math.max(...vs.map(v => v.p[j])));
+        const k = PANELS.findIndex(panel => !panel.keep?.(min, max) &&
+          vs.filter(v => inside(panel, v.p, 0.02)).length >= 0.75 * vs.length);
         (k >= 0 ? moved[k] : stay).push(...comp);
       }
     }

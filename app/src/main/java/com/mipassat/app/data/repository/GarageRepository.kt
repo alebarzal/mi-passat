@@ -93,10 +93,13 @@ class GarageRepository @Inject constructor(
 
     suspend fun deleteExpense(id: String) = db.expenseDao().markDeleted(id, now())
 
-    /** ¿Está el garaje vacío (sin mantenimientos, repostajes, gastos ni km)? */
+    /**
+     * ¿Está el garaje sin historial (ni mantenimientos ni repostajes)? Los km o el nivel del
+     * depósito puestos a mano no cuentan: con solo eso la app sigue "vacía".
+     */
     suspend fun isEmpty(): Boolean {
         val d = data.first()
-        return d.maintenance.isEmpty() && d.refuels.isEmpty() && d.expenses.isEmpty() && d.odometer.isEmpty()
+        return d.maintenance.isEmpty() && d.refuels.isEmpty()
     }
 
     /**

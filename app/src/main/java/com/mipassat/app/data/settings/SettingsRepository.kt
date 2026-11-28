@@ -46,7 +46,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val fuelAnchorDate = longPreferencesKey("fuel_anchor_date")
         val lastSeenVersion = longPreferencesKey("last_seen_version_code")
         val obdEnabled = booleanPreferencesKey("obd_enabled")
-        val demoOffered = booleanPreferencesKey("demo_offered")
+        // v2: en la 0.2.6 no se cargaban si ya había km puestos; así se ofrecen otra vez.
+        val demoOffered = booleanPreferencesKey("demo_offered_v2")
     }
 
     /**

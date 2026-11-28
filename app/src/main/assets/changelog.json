@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.2.7",
+    "date": "28 nov 2026",
+    "changes": [
+      "Los datos de ejemplo se cargan aunque ya hubieras puesto los km",
+      "La puerta del conductor ya no se lleva el cinturón al abrirse"
+    ]
+  },
+  {
     "version": "0.2.6",
     "date": "28 nov 2026",
     "changes": [
