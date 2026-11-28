@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import com.mipassat.app.core.theme.Hud
 import com.mipassat.app.domain.CarZone
 import com.mipassat.app.domain.Status
 import com.google.android.filament.ColorGrading
+import com.google.android.filament.MaterialInstance
 import com.google.android.filament.Skybox
 import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
@@ -177,6 +179,19 @@ fun CarViewer(
         val entity = model.model.getFirstEntityByName(name)
         if (entity == 0) null else model.nodes.firstOrNull { it.entity == entity }
     }
+    // Luces: materiales del modelo por nombre ("front" = faros, "back" = pilotos) y su brillo emisivo.
+    val lightMaterials = remember { mutableMapOf<String, List<MaterialInstance>>() }
+    val lightLevels = remember { mutableMapOf<String, Float>() }
+    fun lightOn(material: String, level: Float, glow: FloatArray) {
+        if (lightLevels[material] == level) return
+        val mats = lightMaterials.getOrPut(material) {
+            car[0]?.materialInstances?.flatten()?.filter { it.name == material } ?: return
+        }
+        lightLevels[material] = level
+        // Encendido con un pequeño retardo respecto a la animación, como un relé.
+        val k = ((level - 0.15f) / 0.85f).coerceIn(0f, 1f)
+        mats.forEach { m -> runCatching { m.setParameter("emissiveFactor", glow[0] * k, glow[1] * k, glow[2] * k) } }
+    }
     val hoodOpen = remember { Animatable(0f) }
     val trunkOpen = remember { Animatable(0f) }
     val doorOpen = remember { Animatable(0f) }
@@ -198,8 +213,10 @@ fun CarViewer(
     // Entrada: escaneo láser + wireframe que se rellena hasta el modelo final.
     val intro = remember { Animatable(0f) }
     val calloutsIn = remember { Animatable(0f) }
-    // Empieza cuando Filament ya pinta (hay proyección), no antes.
-    val ready = projection != null
+    // Empieza cuando Filament ya pinta (hay proyección), no antes. derivedStateOf: la proyección
+    // cambia en cada fotograma y leerla aquí directamente recompondría todo el visor 60 veces por
+    // segundo (era el tirón al hacer scroll); así solo cambia una vez, de false a true.
+    val ready by remember { derivedStateOf { projection != null } }
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         intro.animateTo(1f, tween(2400, easing = LinearEasing))
@@ -272,6 +289,9 @@ fun CarViewer(
                 panel("capo")?.rotation = Rotation(z = HOOD_ANGLE * hoodOpen.value)
                 panel("maletero")?.rotation = Rotation(z = TRUNK_ANGLE * trunkOpen.value)
                 panel("puerta_conductor")?.rotation = Rotation(y = DOOR_ANGLE * doorOpen.value)
+                // Faros encendidos con el capó abierto y pilotos de freno con el maletero abierto.
+                lightOn("front", hoodOpen.value, HEADLIGHT_GLOW)
+                lightOn("back", trunkOpen.value, BRAKE_GLOW)
 
                 // Acercamiento suave durante la entrada.
                 val introDist = lerp(INTRO_DISTANCE, 0f, easeOut(intro.value))
@@ -420,8 +440,9 @@ fun CarViewer(
 
 private const val FOV_DEG = 30.0
 private const val HOME_PITCH = 0.14f
-private const val HOME_DISTANCE = 8.2f
-private val HOME_TARGET = floatArrayOf(0f, 0.62f, 0f)
+/** Distancia de reposo: el coche entero cabe en diagonal con margen (a 8,2 m se cortaba el morro). */
+private const val HOME_DISTANCE = 9.4f
+private val HOME_TARGET = floatArrayOf(0f, 0.6f, 0f)
 private const val INTRO_DISTANCE = 4.5f
 private const val AUTO_ROTATE = 0.16f   // rad/s
 private const val IDLE_MS = 3500L
@@ -429,6 +450,12 @@ private const val IDLE_MS = 3500L
 private const val HOOD_ANGLE = 52f
 private const val TRUNK_ANGLE = -62f
 private const val DOOR_ANGLE = -60f
+/**
+ * Brillo emisivo de faros (blanco algo frío, LED) y pilotos de freno (rojo). Filament escala la
+ * emisión con la exposición de la cámara, por eso los valores son altos; el bloom hace el halo.
+ */
+private val HEADLIGHT_GLOW = floatArrayOf(17f, 17.5f, 19f)
+private val BRAKE_GLOW = floatArrayOf(24f, 0.8f, 0.5f)
 /** Intensidad de la luz del estudio (IBL). */
 private const val IBL_INTENSITY = 30_000f
 

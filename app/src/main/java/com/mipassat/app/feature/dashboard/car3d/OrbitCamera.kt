@@ -13,8 +13,8 @@ import kotlin.math.sin
 class OrbitCamera {
     var yaw = 0.95f          // radianes alrededor del eje Y (0 = mirando de lado derecho)
     var pitch = 0.14f        // radianes por encima del horizonte
-    var distance = 8.2f      // metros
-    val target = floatArrayOf(0f, 0.62f, 0f)
+    var distance = 9.4f      // metros (igual que HOME_DISTANCE en CarViewer)
+    val target = floatArrayOf(0f, 0.6f, 0f)
 
     /**
      * Límites de giro mientras se mira una zona (ruedas, capó...): solo se puede mover un poco

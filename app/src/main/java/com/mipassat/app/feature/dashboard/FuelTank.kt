@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -123,7 +124,7 @@ fun FuelTank(
         val innerBottom = body.bottom - 2.dp.toPx()
         val surfaceY = innerBottom - (innerBottom - innerTop) * animated.coerceIn(0f, 1f)
         if (level != null && animated > 0.005f) {
-            val slope = tan(tilt.coerceIn(-0.5f, 0.5f))
+            val slope = tan(tilt.floatValue.coerceIn(-0.5f, 0.5f))
             val cx = left + tankW / 2
             val amp = 2.2.dp.toPx() * (0.6f + 0.4f * sin(phase * 0.5f))
             val surface = Path()
@@ -185,11 +186,14 @@ fun FuelTank(
     }
 }
 
-/** Inclinación lateral del móvil (radianes), suavizada. Sin sensor devuelve 0. */
+/**
+ * Inclinación lateral del móvil (radianes), suavizada. Sin sensor, 0. Se devuelve el estado (no el
+ * valor) para leerlo solo al dibujar: así el sensor redibuja el depósito sin recomponer la pantalla.
+ */
 @Composable
-private fun rememberTilt(): Float {
+private fun rememberTilt(): MutableFloatState {
     val context = LocalContext.current
-    var tilt by remember { mutableFloatStateOf(0f) }
+    val tilt = remember { mutableFloatStateOf(0f) }
     DisposableEffect(Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val sensor = sm.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -197,7 +201,7 @@ private fun rememberTilt(): Float {
             override fun onSensorChanged(e: SensorEvent) {
                 // El líquido queda horizontal respecto al suelo: compensa el giro del móvil.
                 val angle = atan2(e.values[0], e.values[1])
-                tilt += (angle - tilt) * 0.12f
+                tilt.floatValue += (angle - tilt.floatValue) * 0.12f
             }
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }

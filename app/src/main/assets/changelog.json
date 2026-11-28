@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.9",
+    "date": "28 nov 2026",
+    "changes": [
+      "Scroll del inicio más fluido: el coche 3D y el depósito ya no rehacen la pantalla en cada fotograma",
+      "El coche queda entero y centrado al abrir la app",
+      "Faros encendidos al abrir el capó y pilotos de freno al abrir el maletero"
+    ]
+  },
+  {
     "version": "0.2.8",
     "date": "28 nov 2026",
     "changes": [
