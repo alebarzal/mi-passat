@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.3",
+    "date": "28 nov 2026",
+    "changes": [
+      "Ajustes: botón «Buscar actualizaciones» y acceso a las novedades de cada versión"
+    ]
+  },
+  {
     "version": "0.2.2",
     "date": "28 nov 2026",
     "changes": [

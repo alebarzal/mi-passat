@@ -57,19 +57,20 @@ class UpdateRepository @Inject constructor(@ApplicationContext private val conte
     )
 
     /** La release más reciente si es más nueva que la instalada; null si no hay o no hay conexión. */
-    suspend fun checkForUpdate(): AppRelease? = withContext(Dispatchers.IO) {
-        runCatching {
-            val conn = URL("https://api.github.com/repos/${BuildConfig.GITHUB_REPO}/releases/latest").openConnection() as HttpURLConnection
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.setRequestProperty("User-Agent", "MiPassat-Android")
-            conn.connectTimeout = 10_000; conn.readTimeout = 10_000
-            if (conn.responseCode != 200) return@runCatching null
-            val r = json.decodeFromString(GhRelease.serializer(), conn.inputStream.bufferedReader().use { it.readText() })
-            val apk = r.assets.firstOrNull { it.name.endsWith(".apk") } ?: return@runCatching null
-            val version = r.tag.removePrefix("v")
-            if (r.draft || r.prerelease || !isNewer(version, BuildConfig.VERSION_NAME)) return@runCatching null
-            AppRelease(version, r.name ?: "Versión $version", r.body.orEmpty(), apk.url, apk.size)
-        }.getOrNull()
+    suspend fun checkForUpdate(): AppRelease? = runCatching { fetchUpdate() }.getOrNull()
+
+    /** Como [checkForUpdate], pero lanza una excepción si no se puede consultar GitHub. */
+    suspend fun fetchUpdate(): AppRelease? = withContext(Dispatchers.IO) {
+        val conn = URL("https://api.github.com/repos/${BuildConfig.GITHUB_REPO}/releases/latest").openConnection() as HttpURLConnection
+        conn.setRequestProperty("Accept", "application/vnd.github+json")
+        conn.setRequestProperty("User-Agent", "MiPassat-Android")
+        conn.connectTimeout = 10_000; conn.readTimeout = 10_000
+        check(conn.responseCode == 200) { "GitHub respondió ${conn.responseCode}" }
+        val r = json.decodeFromString(GhRelease.serializer(), conn.inputStream.bufferedReader().use { it.readText() })
+        val apk = r.assets.firstOrNull { it.name.endsWith(".apk") } ?: return@withContext null
+        val version = r.tag.removePrefix("v")
+        if (r.draft || r.prerelease || !isNewer(version, BuildConfig.VERSION_NAME)) return@withContext null
+        AppRelease(version, r.name ?: "Versión $version", r.body.orEmpty(), apk.url, apk.size)
     }
 
     /** Descarga el APK informando del progreso (0..1). Devuelve el archivo descargado. */

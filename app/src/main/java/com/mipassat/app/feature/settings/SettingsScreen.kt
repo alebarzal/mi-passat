@@ -40,6 +40,7 @@ import com.mipassat.app.data.repository.GarageRepository
 import com.mipassat.app.data.settings.CarSettings
 import com.mipassat.app.data.settings.FuelType
 import com.mipassat.app.data.settings.SettingsRepository
+import com.mipassat.app.feature.update.UpdateSettingsCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +126,8 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text("Identificador: ${settings.garageId.take(8)}…", color = Hud.Text, style = MaterialTheme.typography.bodyMedium)
             Text("Compartir con tu pareja y sincronizar con Supabase llega en una fase próxima.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
         }
+
+        UpdateSettingsCard()
 
         GlassCard {
             HudLabel("Créditos")

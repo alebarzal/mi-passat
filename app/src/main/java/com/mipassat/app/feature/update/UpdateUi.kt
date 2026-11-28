@@ -1,9 +1,22 @@
 package com.mipassat.app.feature.update
 
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import com.mipassat.app.core.ui.GlassCard
+import com.mipassat.app.core.ui.HudLabel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -38,6 +51,10 @@ data class UpdateState(
     val error: String? = null,
     /** Changelog que se muestra la primera vez tras actualizar. */
     val changelog: List<ChangelogEntry>? = null,
+    /** Comprobación manual desde Ajustes en curso. */
+    val checking: Boolean = false,
+    /** Resultado de la última comprobación manual ("Tienes la última versión", error...). */
+    val checkMessage: String? = null,
 )
 
 @HiltViewModel
@@ -51,6 +68,26 @@ class UpdateViewModel @Inject constructor(private val repo: UpdateRepository) : 
             repo.checkForUpdate()?.takeUnless { repo.isDismissed(it.version) }?.let { r -> _state.update { it.copy(available = r) } }
         }
     }
+
+    /** Botón "Buscar actualizaciones" de Ajustes: si hay versión nueva abre el aviso aunque se pospusiera. */
+    fun checkNow() {
+        if (_state.value.checking) return
+        viewModelScope.launch {
+            _state.update { it.copy(checking = true, checkMessage = null) }
+            runCatching { repo.fetchUpdate() }
+                .onSuccess { r ->
+                    _state.update {
+                        it.copy(
+                            checking = false, available = r, error = null,
+                            checkMessage = if (r == null) "Tienes la última versión (${BuildConfig.VERSION_NAME})." else null,
+                        )
+                    }
+                }
+                .onFailure { _state.update { it.copy(checking = false, checkMessage = "No se pudo comprobar. Revisa la conexión.") } }
+        }
+    }
+
+    fun showChangelog() = _state.update { it.copy(changelog = repo.changelog()) }
 
     fun later() { _state.value.available?.let { repo.dismiss(it.version) }; _state.update { it.copy(available = null) } }
     fun closeChangelog() = _state.update { it.copy(changelog = null) }
@@ -68,7 +105,7 @@ class UpdateViewModel @Inject constructor(private val repo: UpdateRepository) : 
 
 /** Aviso de versión nueva (al entrar) y changelog la primera vez tras actualizar. */
 @Composable
-fun UpdateDialogs(vm: UpdateViewModel = hiltViewModel()) {
+fun UpdateDialogs(vm: UpdateViewModel = activityUpdateViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
 
     s.changelog?.let { log ->
@@ -111,6 +148,40 @@ fun UpdateDialogs(vm: UpdateViewModel = hiltViewModel()) {
             },
             dismissButton = { if (s.progress == null) TextButton(onClick = vm::later) { Text("Más tarde", color = Hud.TextMuted) } },
         )
+    }
+}
+
+/** El ViewModel de actualizaciones es uno solo para toda la actividad: así Ajustes y el aviso comparten estado. */
+@Composable
+private fun activityUpdateViewModel(): UpdateViewModel {
+    var ctx = LocalContext.current
+    while (ctx !is ComponentActivity && ctx is ContextWrapper) ctx = ctx.baseContext
+    return hiltViewModel(ctx as ComponentActivity)
+}
+
+/** Tarjeta de Ajustes: versión instalada, buscar actualizaciones y ver novedades. */
+@Composable
+fun UpdateSettingsCard(vm: UpdateViewModel = activityUpdateViewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    GlassCard {
+        HudLabel("Actualizaciones")
+        Text("Versión instalada: ${BuildConfig.VERSION_NAME}", color = Hud.Text, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = vm::checkNow, enabled = !s.checking && s.progress == null,
+                colors = ButtonDefaults.buttonColors(containerColor = Hud.Cyan, contentColor = Hud.Background),
+            ) {
+                if (s.checking) {
+                    CircularProgressIndicator(Modifier.size(16.dp), color = Hud.Background, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(if (s.checking) "Buscando…" else "Buscar actualizaciones")
+            }
+            TextButton(onClick = vm::showChangelog) { Text("Novedades", color = Hud.Cyan) }
+        }
+        s.available?.let { Text("Hay una versión nueva: ${it.version}", color = Hud.Green, style = MaterialTheme.typography.bodySmall) }
+        s.checkMessage?.let { Text(it, color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall) }
+        Text("La app también lo comprueba sola al abrirse y cada 12 horas.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
