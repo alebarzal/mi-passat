@@ -78,10 +78,16 @@ fun HudValue(value: String, unit: String? = null, color: Color = Hud.Text) {
 fun StatusDot(status: Status, modifier: Modifier = Modifier) {
     val color = Hud.status(status)
     val pulse = status == Status.SOON || status == Status.OVERDUE
+    // Solo los avisos llevan animación: un punto fijo no debe tener un reloj corriendo (en listas
+    // largas, como el Taller, eso se nota al hacer scroll).
+    if (!pulse) {
+        Box(modifier.size(10.dp).drawBehind { drawCircle(color) })
+        return
+    }
     val t = rememberInfiniteTransition(label = "pulso")
     val halo by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "halo")
     Box(modifier.size(10.dp).drawBehind {
-        if (pulse) drawCircle(color.copy(alpha = (1f - halo) * 0.5f), radius = size.minDimension / 2 * (1f + halo * 1.4f))
+        drawCircle(color.copy(alpha = (1f - halo) * 0.5f), radius = size.minDimension / 2 * (1f + halo * 1.4f))
         drawCircle(color)
     })
 }

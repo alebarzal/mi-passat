@@ -35,6 +35,12 @@ if (q.get('car') !== '0') new GLTFLoader().load(`../../app/src/main/assets/model
   const open = Number(q.get('open') ?? 0), deg = Math.PI / 180;
   const set = (name, axis, angle) => { const o = g.scene.getObjectByName(name); if (o) o.rotation[axis] = angle * deg * open; };
   set('capo', 'z', 52); set('maletero', 'z', -62); set('puerta_conductor', 'y', -60);
+  // Con ?open, luces encendidas como en la app (faros y luz diurna blancos, pilotos rojos).
+  if (open) g.scene.traverse(o => {
+    const m = o.material; if (!m) return;
+    if (m.name === 'faro' || m.name === 'luz_diurna') { m.emissive = new THREE.Color(1, 1, 1.05); m.emissiveIntensity = 6 * open; }
+    if (m.name === 'piloto') { m.emissive = new THREE.Color(1, 0.04, 0.02); m.emissiveIntensity = 6 * open; }
+  });
   scene.add(g.scene); window.loaded = true;
 });
 if (q.get('hud')) fetch(`../../app/src/main/assets/models/passat_hud${suffix}.json`).then(r => r.json()).then(h => {

@@ -26,8 +26,8 @@ android {
         targetSdk = 35
         // Al publicar una versión: sube los dos, añade la entrada en assets/changelog.json
         // y crea la release vX.Y.Z en GitHub con el APK (ver README).
-        versionCode = 11
-        versionName = "0.2.9"
+        versionCode = 12
+        versionName = "0.3.0"
 
         // Solo móviles de 64 bits (todos los actuales): el APK baja de ~57 MB a menos de la mitad,
         // porque las librerías nativas de Filament no se incluyen para 4 arquitecturas.
@@ -41,6 +41,10 @@ android {
 
     buildTypes {
         release {
+            // Las versiones que se publican son release: sin depuración, Compose va mucho más fluido.
+            // Se firman con la misma clave que las de depuración (~/.android/debug.keystore), así se
+            // instalan encima de las versiones anteriores sin desinstalar.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

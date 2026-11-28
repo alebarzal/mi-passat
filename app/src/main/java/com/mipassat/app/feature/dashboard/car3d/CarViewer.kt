@@ -179,13 +179,17 @@ fun CarViewer(
         val entity = model.model.getFirstEntityByName(name)
         if (entity == 0) null else model.nodes.firstOrNull { it.entity == entity }
     }
-    // Luces: materiales del modelo por nombre ("front" = faros, "back" = pilotos) y su brillo emisivo.
+    // Luces: materiales del modelo por nombre ("faro", "luz_diurna", "piloto"; ver import.mjs) y su brillo emisivo.
     val lightMaterials = remember { mutableMapOf<String, List<MaterialInstance>>() }
     val lightLevels = remember { mutableMapOf<String, Float>() }
     fun lightOn(material: String, level: Float, glow: FloatArray) {
         if (lightLevels[material] == level) return
         val mats = lightMaterials.getOrPut(material) {
-            car[0]?.materialInstances?.flatten()?.filter { it.name == material } ?: return
+            val model = car[0] ?: return
+            // Por el nombre del material glTF; si gltfio no lo conserva en la instancia, por el de la
+            // instancia del asset (mismo orden que los materiales del archivo).
+            (model.materialInstances.flatten() + model.modelInstance.materialInstances)
+                .filter { runCatching { it.name }.getOrNull() == material }.distinct()
         }
         lightLevels[material] = level
         // Encendido con un pequeño retardo respecto a la animación, como un relé.
@@ -290,8 +294,9 @@ fun CarViewer(
                 panel("maletero")?.rotation = Rotation(z = TRUNK_ANGLE * trunkOpen.value)
                 panel("puerta_conductor")?.rotation = Rotation(y = DOOR_ANGLE * doorOpen.value)
                 // Faros encendidos con el capó abierto y pilotos de freno con el maletero abierto.
-                lightOn("front", hoodOpen.value, HEADLIGHT_GLOW)
-                lightOn("back", trunkOpen.value, BRAKE_GLOW)
+                lightOn("faro", hoodOpen.value, HEADLIGHT_GLOW)
+                lightOn("luz_diurna", hoodOpen.value, HEADLIGHT_GLOW)
+                lightOn("piloto", trunkOpen.value, BRAKE_GLOW)
 
                 // Acercamiento suave durante la entrada.
                 val introDist = lerp(INTRO_DISTANCE, 0f, easeOut(intro.value))

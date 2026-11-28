@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "App optimizada (versión release): scroll mucho más fluido en Inicio y Taller",
+      "Faros y pilotos con cristal transparente: se ve su interior y se encienden de verdad al abrir capó y maletero",
+      "Luz diurna LED de los faros separada del intermitente"
+    ]
+  },
+  {
     "version": "0.2.9",
     "date": "28 nov 2026",
     "changes": [

@@ -328,6 +328,41 @@ const hud = {
   },
 };
 
+// --- 7b. Ópticas: cristales propios y nombres claros para encender las luces -------------------------
+// El modelo usaba el mismo cristal tintado (casi negro) para ventanillas y tapas de faros y pilotos,
+// así que las luces nunca se veían. Las tapas pasan a cristal transparente propio y la tira inferior
+// del faro (luz diurna LED) se separa del intermitente. La app enciende "faro", "luz_diurna" y "piloto".
+const lampGlass = doc.createMaterial('cristal_faro').setBaseColorFactor([0.92, 0.94, 0.97, 0.1])
+  .setAlphaMode('BLEND').setMetallicFactor(0).setRoughnessFactor(0.02);
+const tailGlass = doc.createMaterial('cristal_piloto').setBaseColorFactor([0.55, 0.04, 0.05, 0.3])
+  .setAlphaMode('BLEND').setMetallicFactor(0).setRoughnessFactor(0.02);
+const drlMat = doc.createMaterial('luz_diurna').setBaseColorFactor([0.85, 0.86, 0.88, 1]).setMetallicFactor(0.2).setRoughnessFactor(0.15);
+for (const m of root.listMaterials()) {
+  if (m.getName() === 'front') m.setName('faro').setBaseColorFactor([0.8, 0.82, 0.85, 1]).setMetallicFactor(0.6).setRoughnessFactor(0.1);
+  if (m.getName() === 'back') m.setName('piloto');
+}
+for (const node of root.listScenes()[0].listChildren()) {
+  const mesh = node.getMesh();
+  if (!mesh) continue;
+  for (const prim of [...mesh.listPrimitives()]) {
+    const name = prim.getMaterial()?.getName();
+    if (name !== 'glass' && name !== 'left') continue;
+    const { tris, hasUv } = readTris(prim);
+    const groups = new Map([[prim.getMaterial(), []], [lampGlass, []], [tailGlass, []], [drlMat, []]]);
+    for (const comp of components(tris)) {
+      const vs = comp.flat(), cx = vs.reduce((a, v) => a + v.p[0], 0) / vs.length, cy = vs.reduce((a, v) => a + v.p[1], 0) / vs.length;
+      let target = prim.getMaterial();
+      if (name === 'glass' && cy < 0.95) target = cx > 1.8 ? lampGlass : cx < -1.9 ? tailGlass : target;   // tapas delante / detrás
+      if (name === 'left' && cx > 1.9) target = drlMat;                                                  // tira del faro, no el retrovisor
+      groups.get(target).push(...comp);
+    }
+    if (groups.get(prim.getMaterial()).length === tris.length) continue;
+    mesh.removePrimitive(prim);
+    for (const [mat, t] of groups) if (t.length) mesh.addPrimitive(buildPrim(t, mat, hasUv));
+    prim.dispose();
+  }
+}
+
 // --- 8. Piezas que se abren: capó, maletero y puerta del conductor ------------------------------------
 // La carrocería del modelo es una sola malla, así que se recorta por las líneas de cada panel
 // (planos) y cada panel pasa a un nodo propio con el origen en su bisagra. La app solo tiene que
