@@ -9,12 +9,32 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1 | Esqueleto, datos locales, modelo 3D, dashboard HUD, depósito animado | **Hecha** |
-| 2 | Mantenimiento: registros, intervalos, barras de progreso, notificaciones | Pendiente |
+| 2 | Mantenimiento: registros, intervalos, barras de progreso, notificaciones | **Hecha** |
 | 3 | Repostajes manuales y estadísticas | Pendiente |
 | 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | Pendiente |
 | 5 | Supabase: sincronización, código para compartir el garaje, JSON | Pendiente |
-| 6 | Actualizaciones (releases de GitHub) y changelog | Pendiente |
+| 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |
 | 7 | Extras: widget, Bluetooth, aparcamiento, gasolineras, guantera, OBD2, modo viaje | Pendiente |
+
+## Actualizaciones
+
+La app comprueba las releases de GitHub de este repositorio (`GITHUB_REPO` en `local.properties`, por defecto `alebarzal/mi-passat`):
+
+- **Al abrir** muestra un aviso con las novedades y el botón *Descargar e instalar*. Descarga el APK y abre el instalador de Android, que pide confirmación (la primera vez, permiso para instalar desde Mi Passat).
+- **Cada 12 h**, en segundo plano, avisa con una notificación si hay versión nueva.
+- **Tras actualizar**, la primera vez enseña el changelog (`app/src/main/assets/changelog.json`).
+
+### Publicar una actualización
+
+1. Sube `versionCode` y `versionName` en `app/build.gradle.kts` y añade la entrada al principio de `changelog.json`.
+2. Compila: `.\gradlew.bat :app:assembleDebug`.
+3. Crea la release con la etiqueta `v` + versión y el APK adjunto:
+
+   ```powershell
+   gh release create v0.2.1 app\build\outputs\apk\debug\app-debug.apk#mi-passat-0.2.1.apk --title "Mi Passat 0.2.1" --notes "Novedades..."
+   ```
+
+Las actualizaciones solo se instalan encima si van firmadas con la misma clave: compila siempre en el mismo ordenador (usa `~/.android/debug.keystore`). Si cambias de ordenador, copia ese archivo.
 
 ## Compilar
 
@@ -65,12 +85,23 @@ supabase/schema.sql                  Tablas y políticas RLS para pegar en Supab
 
 ## Cambiar el modelo 3D
 
+**Modelo actual**: [Volkswagen Passat B8](https://sketchfab.com/3d-models/volkswagen-passat-b8-98c3a29331834026838439c38e5a97e4) de Mihai Candrea (subido a Sketchfab por romanian_guy_0069), con licencia [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Se puede redistribuir citando al autor, así que está en el repositorio (`passat_b8_custom.glb` + `passat_hud_custom.json`) y el crédito aparece en Ajustes. Se ha adaptado con:
+
+```powershell
+cd tools\passat-model; npm install; cd ..\..
+node tools/passat-model/import.mjs C:\ruta\volkswagen_passat_b8.glb
+```
+
+`import.mjs` lo gira y escala al sistema de la app (4,767 m, ruedas en Y = 0), quita la malla de colisión, pinta la carrocería en gris oscuro metalizado con barniz, lo simplifica (16 MB → 3 MB, ~99.000 triángulos) y genera el wireframe del HUD con cortes reales de la carrocería y los puntos interactivos sobre su superficie. Vista previa: `?m=custom` (y `&hud=1` para ver el wireframe, `&car=0` para verlo solo).
+
+Con otro modelo:
+
 1. Consigue un `.glb` del Passat B8 berlina (por ejemplo, convierte un `.fbx` u `.obj` con Blender: *Archivo > Exportar > glTF 2.0 (.glb)*).
 2. Orienta el modelo con el **morro hacia +X**, el techo hacia +Y y las ruedas apoyadas en Y = 0. Si no puedes reorientarlo, ajusta `CUSTOM_MODEL_ROTATION_Y` en `feature/dashboard/car3d/CarViewer.kt`.
 3. Cópialo como `app/src/main/assets/models/passat_b8_custom.glb`. La app lo detecta y lo usa en lugar del aproximado, escalado a la longitud real del coche.
 4. Si los puntos interactivos no caen en su sitio, copia `passat_hud.json` como `passat_hud_custom.json` y ajusta las coordenadas de `hotspots` (en metros: X adelante, Y arriba, Z lado derecho).
 
-Los archivos `*_custom.*` están en `.gitignore`: los modelos comprados suelen tener licencia personal y no deben subirse al repositorio público.
+Los demás archivos `*_custom.*` están en `.gitignore`: los modelos comprados suelen tener licencia personal y no deben subirse al repositorio público.
 
 Para retocar el modelo aproximado: edita `tools/passat-model/generate.mjs` y míralo en el navegador con `node tools/passat-model/serve.mjs`, abriendo `http://localhost:5178/tools/passat-model/preview.html` (`?v=side`, `?v=rear34`, `?v=top`).
 

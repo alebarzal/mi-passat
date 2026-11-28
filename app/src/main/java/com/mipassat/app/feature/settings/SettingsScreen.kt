@@ -126,6 +126,16 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text("Compartir con tu pareja y sincronizar con Supabase llega en una fase próxima.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
         }
 
+        GlassCard {
+            HudLabel("Créditos")
+            // Atribución obligatoria por la licencia CC BY 4.0 del modelo 3D.
+            Text(
+                "Modelo 3D \"Volkswagen Passat B8\" de Mihai Candrea, publicado en Sketchfab por romanian_guy_0069, " +
+                    "con licencia CC BY 4.0. Adaptado: color, escala y optimización para la app.",
+                color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         Text("Versión ${BuildConfig.VERSION_NAME}", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 }

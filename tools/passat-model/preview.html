@@ -20,6 +20,13 @@ const custom = new URLSearchParams(location.search).get('p');
 cam.position.set(...(custom ? custom.split(',').map(Number) : views[view]));
 const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.6, 0); ctl.update();
 scene.add(new THREE.GridHelper(12, 24, 0x1f5f8f, 0x15202b));
-new GLTFLoader().load('../../app/src/main/assets/models/passat_b8.glb', g => { scene.add(g.scene); window.loaded = true; });
+// ?m=custom carga el modelo importado (import.mjs); ?hud=1 dibuja el wireframe y los puntos del HUD.
+const q = new URLSearchParams(location.search), suffix = q.get('m') === 'custom' ? '_custom' : '';
+if (q.get('car') !== '0') new GLTFLoader().load(`../../app/src/main/assets/models/passat_b8${suffix}.glb`, g => { scene.add(g.scene); window.loaded = true; });
+if (q.get('hud')) fetch(`../../app/src/main/assets/models/passat_hud${suffix}.json`).then(r => r.json()).then(h => {
+  const mat = new THREE.LineBasicMaterial({ color: 0x38e1ff });
+  for (const l of h.lines) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(l.map(p => new THREE.Vector3(...p))), mat));
+  for (const p of Object.values(h.hotspots)) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05), new THREE.MeshBasicMaterial({ color: 0xffb020 })); m.position.set(...p); scene.add(m); }
+});
 (function loop() { requestAnimationFrame(loop); r.render(scene, cam); })();
 </script></body></html>

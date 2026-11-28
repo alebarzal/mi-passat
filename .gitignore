@@ -15,3 +15,7 @@
 # Modelos 3D comprados (licencia personal): no se publican en el repo
 /app/src/main/assets/models/*_custom.glb
 /app/src/main/assets/models/*_custom.json
+# Excepción: el Passat B8 de Mihai Candrea es CC BY 4.0 (redistribuible con crédito)
+!/app/src/main/assets/models/passat_b8_custom.glb
+!/app/src/main/assets/models/passat_hud_custom.json
+/tools/passat-model/node_modules/

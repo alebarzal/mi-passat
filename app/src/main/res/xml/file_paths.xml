@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que FileProvider puede compartir: el APK descargado para el instalador de Android. -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>

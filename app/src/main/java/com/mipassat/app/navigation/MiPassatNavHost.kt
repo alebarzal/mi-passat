@@ -25,7 +25,12 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.mipassat.app.core.theme.Hud
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.mipassat.app.domain.CarZone
 import com.mipassat.app.feature.dashboard.DashboardScreen
+import com.mipassat.app.feature.maintenance.MaintenanceScreen
+import com.mipassat.app.feature.update.UpdateDialogs
 import com.mipassat.app.feature.placeholder.PhaseScreen
 import com.mipassat.app.feature.settings.SettingsScreen
 
@@ -76,12 +81,12 @@ fun MiPassatNavHost() {
                         onOpenFuel = { go(Tab.FUEL.route) },
                     )
                 }
-                composable(Tab.MAINTENANCE.route + "?zona={zona}") {
-                    PhaseScreen(
-                        title = "Mantenimiento",
-                        phase = 2,
-                        description = "Registro de neumáticos, aceite y filtros, frenos, batería, distribución, ITV, seguro e impuesto, con intervalos configurables, barras de progreso y avisos.",
-                    )
+                composable(
+                    Tab.MAINTENANCE.route + "?zona={zona}",
+                    arguments = listOf(navArgument("zona") { type = NavType.StringType; nullable = true }),
+                ) { e ->
+                    val zone = e.arguments?.getString("zona")?.let { z -> CarZone.entries.firstOrNull { it.name == z } }
+                    MaintenanceScreen(initialZone = zone)
                 }
                 composable(Tab.FUEL.route) {
                     PhaseScreen(
@@ -92,6 +97,8 @@ fun MiPassatNavHost() {
                 }
                 composable(Tab.SETTINGS.route) { SettingsScreen() }
             }
+            // Aviso de versión nueva en GitHub y novedades tras actualizar.
+            UpdateDialogs()
         }
     }
 }

@@ -1,0 +1,21 @@
+[
+  {
+    "version": "0.2.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Modelo 3D real del Passat B8 berlina en gris oscuro, con el wireframe del escaneo sacado de su carrocería",
+      "Taller: estado de cada mantenimiento con barras de progreso, historial, foto del ticket e intervalos por km y tiempo",
+      "Avisos por notificación cuando se acerca o vence un mantenimiento, la ITV, el seguro o el impuesto",
+      "Actualizaciones automáticas desde GitHub: aviso al entrar, notificación y descarga desde la app",
+      "Créditos del modelo 3D en Ajustes"
+    ]
+  },
+  {
+    "version": "0.1.0",
+    "date": "nov 2026",
+    "changes": [
+      "Dashboard HUD con el coche en 3D, escaneo de entrada y líneas desplegables",
+      "Depósito 3D animado con la estimación diaria de combustible"
+    ]
+  }
+]
