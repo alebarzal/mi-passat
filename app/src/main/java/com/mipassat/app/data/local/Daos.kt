@@ -22,6 +22,9 @@ interface RefuelDao {
     @Query("SELECT * FROM refuels WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<RefuelEntity>
 
+    @Query("UPDATE refuels SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
     @Query("DELETE FROM refuels WHERE garageId = :garageId")
     suspend fun deleteAll(garageId: String)
 }
@@ -45,6 +48,12 @@ interface MaintenanceDao {
 
     @Upsert suspend fun upsertInterval(item: MaintenanceIntervalEntity)
 
+    @Query("UPDATE maintenance SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
+    @Query("SELECT * FROM maintenance_intervals WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun intervalsChangedSince(garageId: String, since: Long): List<MaintenanceIntervalEntity>
+
     @Query("DELETE FROM maintenance WHERE garageId = :garageId")
     suspend fun deleteAll(garageId: String)
 
@@ -66,6 +75,9 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<ExpenseEntity>
 
+    @Query("UPDATE expenses SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
     @Query("DELETE FROM expenses WHERE garageId = :garageId")
     suspend fun deleteAll(garageId: String)
 }
@@ -79,6 +91,11 @@ interface OdometerDao {
 
     @Query("SELECT * FROM odometer WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<OdometerEntity>
+
+    @Query("UPDATE odometer SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
+    @Upsert suspend fun upsertAll(items: List<OdometerEntity>)
 
     @Query("DELETE FROM odometer WHERE garageId = :garageId")
     suspend fun deleteAll(garageId: String)

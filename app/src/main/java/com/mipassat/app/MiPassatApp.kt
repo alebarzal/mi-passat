@@ -7,6 +7,7 @@ import com.mipassat.app.data.repository.GarageRepository
 import com.mipassat.app.feature.widget.MiPassatWidget
 import com.mipassat.app.work.BackupWorker
 import com.mipassat.app.work.MaintenanceReminderWorker
+import com.mipassat.app.work.SyncWorker
 import com.mipassat.app.work.UpdateCheckWorker
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -46,5 +47,9 @@ class MiPassatApp : Application(), Configuration.Provider {
             MiPassatWidget.refresh(this@MiPassatApp)
             garage.data.drop(1).debounce(800).collect { MiPassatWidget.refresh(this@MiPassatApp) }
         }
+        // Sincronización con Supabase (si está configurada): al abrir, cada 30 min y tras cada cambio.
+        SyncWorker.schedule(this)
+        SyncWorker.soon(this, 1)
+        scope.launch { garage.data.drop(1).debounce(3_000).collect { SyncWorker.soon(this@MiPassatApp) } }
     }
 }

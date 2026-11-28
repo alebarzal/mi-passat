@@ -148,20 +148,43 @@ class GarageRepository @Inject constructor(
     /**
      * Pone todo a cero: borra mantenimientos, intervalos, repostajes, gastos, km y el nivel del
      * depósito de este garaje, y las fotos de tickets guardadas en el móvil. No se puede deshacer.
-     * (Borrado real: la sincronización con Supabase todavía no existe; cuando llegue, habrá que
-     * borrar también en el servidor.)
+     * Se marca como borrado (no se elimina la fila) para que la sincronización lo lleve también
+     * al servidor y al otro móvil del garaje.
      */
     suspend fun resetAll(ticketsDir: File? = null) {
         val g = garage()
-        db.withTransaction {
-            db.maintenanceDao().deleteAll(g)
-            db.maintenanceDao().deleteAllIntervals(g)
-            db.refuelDao().deleteAll(g)
-            db.expenseDao().deleteAll(g)
-            db.odometerDao().deleteAll(g)
-        }
+        db.withTransaction { softDeleteAll(g) }
         settingsRepository.clearFuelAnchor()
         ticketsDir?.listFiles()?.forEach { it.delete() }
+    }
+
+    /** Marca todo el garaje como borrado; los intervalos vuelven a los de serie (null = por defecto). */
+    suspend fun softDeleteAll(g: String) {
+        val t = now()
+        db.maintenanceDao().markAllDeleted(g, t)
+        db.refuelDao().markAllDeleted(g, t)
+        db.expenseDao().markAllDeleted(g, t)
+        db.odometerDao().markAllDeleted(g, t)
+        db.maintenanceDao().observeIntervals(g).first().forEach {
+            db.maintenanceDao().upsertInterval(it.copy(intervalKm = null, intervalMonths = null, updatedAt = t))
+        }
+    }
+
+    /**
+     * Pasa todo lo de este móvil a otro garaje (al unirse al garaje compartido): se copian las filas
+     * con el nuevo identificador y se marcan como cambiadas para subirlas.
+     */
+    suspend fun moveDataTo(newGarage: String) {
+        val old = garage()
+        if (old == newGarage) return
+        val t = now()
+        db.withTransaction {
+            db.refuelDao().upsertAll(db.refuelDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
+            db.maintenanceDao().upsertAll(db.maintenanceDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
+            db.expenseDao().upsertAll(db.expenseDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
+            db.odometerDao().upsertAll(db.odometerDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
+            db.maintenanceDao().observeIntervals(old).first().forEach { db.maintenanceDao().upsertInterval(it.copy(garageId = newGarage, updatedAt = t)) }
+        }
     }
 
     /** Sustituye todo por los datos de ejemplo de [DemoData]. */

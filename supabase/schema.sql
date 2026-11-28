@@ -100,6 +100,26 @@ create index if not exists maintenance_sync on public.maintenance (garage_id, up
 create index if not exists expenses_sync    on public.expenses (garage_id, updated_at);
 create index if not exists odometer_sync    on public.odometer (garage_id, updated_at);
 
+-- Marca de tiempo del servidor (ms) en cada alta o cambio: la app pide "lo cambiado desde mi
+-- última sincronización" con esta columna, así no depende de que los relojes de los móviles cuadren.
+create or replace function public.touch_server_at() returns trigger
+language plpgsql as $
+begin
+  new.server_at := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+  return new;
+end $;
+
+do $
+declare t text;
+begin
+  foreach t in array array['refuels', 'maintenance', 'expenses', 'odometer', 'maintenance_intervals'] loop
+    execute format('alter table public.%1$s add column if not exists server_at bigint not null default 0', t);
+    execute format('drop trigger if exists %1$s_server_at on public.%1$s', t);
+    execute format('create trigger %1$s_server_at before insert or update on public.%1$s for each row execute function public.touch_server_at()', t);
+    execute format('create index if not exists %1$s_server_sync on public.%1$s (garage_id, server_at)', t);
+  end loop;
+end $;
+
 -- ---------------------------------------------------------------------
 -- RLS
 -- ---------------------------------------------------------------------

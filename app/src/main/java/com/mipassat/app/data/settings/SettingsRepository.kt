@@ -38,6 +38,11 @@ data class CarSettings(
     val lastBackupAt: Long? = null,
     /** Detectar pagos del coche en las notificaciones del banco (si Android da el permiso). */
     val bankAlerts: Boolean = true,
+    /** Proyecto de Supabase (puesto en Ajustes; si no, el de local.properties al compilar). */
+    val supabaseUrl: String = "",
+    val supabaseKey: String = "",
+    val lastSyncAt: Long? = null,
+    val lastSyncError: String? = null,
 )
 
 @Singleton
@@ -57,6 +62,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val backupFolder = stringPreferencesKey("backup_folder")
         val lastBackupAt = longPreferencesKey("last_backup_at")
         val bankAlerts = booleanPreferencesKey("bank_alerts")
+        val supabaseUrl = stringPreferencesKey("supabase_url")
+        val supabaseKey = stringPreferencesKey("supabase_key")
+        val lastSyncAt = longPreferencesKey("last_sync_at")
+        val lastSyncError = stringPreferencesKey("last_sync_error")
     }
 
     /**
@@ -82,6 +91,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             backupFolder = p[Keys.backupFolder],
             lastBackupAt = p[Keys.lastBackupAt],
             bankAlerts = p[Keys.bankAlerts] ?: true,
+            supabaseUrl = p[Keys.supabaseUrl] ?: com.mipassat.app.BuildConfig.SUPABASE_URL,
+            supabaseKey = p[Keys.supabaseKey] ?: com.mipassat.app.BuildConfig.SUPABASE_ANON_KEY,
+            lastSyncAt = p[Keys.lastSyncAt],
+            lastSyncError = p[Keys.lastSyncError],
         )
     }
 
@@ -115,6 +128,20 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setLastSeenVersion(code: Long) = context.dataStore.edit { it[Keys.lastSeenVersion] = code }
     suspend fun setObdEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.obdEnabled] = enabled }
     suspend fun setBackupFolder(uri: String?) = context.dataStore.edit { if (uri == null) it.remove(Keys.backupFolder) else it[Keys.backupFolder] = uri }
+    suspend fun setSupabase(url: String, key: String) = context.dataStore.edit {
+        it[Keys.supabaseUrl] = url.trim().trimEnd('/')
+        it[Keys.supabaseKey] = key.trim()
+    }
+    suspend fun setSyncResult(ok: Boolean, error: String?) = context.dataStore.edit {
+        if (ok) { it[Keys.lastSyncAt] = System.currentTimeMillis(); it.remove(Keys.lastSyncError) }
+        else if (error != null) it[Keys.lastSyncError] = error
+    }
+    /** Marcas internas de la sincronización (última bajada por tabla, última subida). */
+    suspend fun syncMark(name: String): Long = context.dataStore.data.first()[longPreferencesKey("sync_$name")] ?: 0L
+    suspend fun setSyncMark(name: String, value: Long) = context.dataStore.edit { it[longPreferencesKey("sync_$name")] = value }
+    suspend fun clearSyncMarks() = context.dataStore.edit { p ->
+        p.asMap().keys.filter { it.name.startsWith("sync_") }.forEach { p.remove(it) }
+    }
     suspend fun setBankAlerts(on: Boolean) = context.dataStore.edit { it[Keys.bankAlerts] = on }
     suspend fun setLastBackupAt(ms: Long) = context.dataStore.edit { it[Keys.lastBackupAt] = ms }
 

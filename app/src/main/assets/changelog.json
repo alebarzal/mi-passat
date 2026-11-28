@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.10.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Sincronización con tu propio Supabase: los datos se guardan en la nube y se mantienen al día entre móviles",
+      "Garaje compartido: pasa el código del garaje a quien use el coche y veréis los mismos datos",
+      "Se configura en Ajustes pegando la URL y la clave del proyecto (instrucciones en el README)",
+      "Borrar todo y restaurar una copia ahora también se reflejan en el otro móvil"
+    ]
+  },
+  {
     "version": "0.9.0",
     "date": "28 nov 2026",
     "changes": [

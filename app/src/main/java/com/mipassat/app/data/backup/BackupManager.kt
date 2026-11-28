@@ -65,6 +65,7 @@ class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: AppDatabase,
     private val settings: SettingsRepository,
+    private val garage: com.mipassat.app.data.repository.GarageRepository,
 ) {
     private val ticketsDir get() = File(context.filesDir, "tickets")
 
@@ -109,12 +110,11 @@ class BackupManager @Inject constructor(
         val g = settings.ensureGarageId()
         val now = System.currentTimeMillis()
         db.withTransaction {
-            db.maintenanceDao().deleteAll(g)
-            db.maintenanceDao().deleteAllIntervals(g)
-            db.refuelDao().deleteAll(g)
-            db.expenseDao().deleteAll(g)
-            db.odometerDao().deleteAll(g)
+            // Lo que hay se marca como borrado (así se borra también en el servidor si hay
+            // sincronización) y luego se escribe lo de la copia, que gana por ser más reciente.
+            garage.softDeleteAll(g)
             // updatedAt = ahora: si hay sincronización, lo restaurado es lo más reciente y se sube.
+            val now = now + 1   // por encima de las marcas de borrado de arriba
             db.refuelDao().upsertAll(b.refuels.map { it.copy(garageId = g, updatedAt = now) })
             db.maintenanceDao().upsertAll(b.maintenance.map { it.copy(garageId = g, updatedAt = now) })
             b.intervals.forEach { db.maintenanceDao().upsertInterval(it.copy(garageId = g, updatedAt = now)) }

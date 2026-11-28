@@ -187,11 +187,7 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text("Sirve de punto de partida: desde aquí la app estima el consumo día a día.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
         }
 
-        GlassCard {
-            HudLabel("Garaje")
-            Text("Identificador: ${settings.garageId.take(8)}…", color = Hud.Text, style = MaterialTheme.typography.bodyMedium)
-            Text("Compartir con tu pareja y sincronizar con Supabase llega en una fase próxima.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
-        }
+        SyncCard()
 
         com.mipassat.app.feature.bank.BankCard()
 

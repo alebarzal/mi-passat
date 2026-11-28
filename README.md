@@ -12,7 +12,7 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 | 2 | Mantenimiento: registros, intervalos, barras de progreso, notificaciones | **Hecha** |
 | 3 | Repostajes manuales y estadísticas | **Hecha** |
 | 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | **Hecha** |
-| 5 | Supabase: sincronización, código para compartir el garaje, JSON | Pendiente |
+| 5 | Supabase: sincronización, código para compartir el garaje, JSON | **Hecha** (fotos de tickets aún solo en el móvil) |
 | 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |
 | 7 | Extras: widget (**hecho**), Bluetooth, aparcamiento, gasolineras, guantera, OBD2, modo viaje | En curso |
 
@@ -132,7 +132,11 @@ Para retocar el modelo aproximado: edita `tools/passat-model/generate.mjs` y mí
 
 ## Supabase
 
-Abre `supabase/schema.sql` en *SQL Editor* de tu proyecto y ejecútalo. No hay cuentas: la app envía el identificador del garaje en la cabecera `x-garage-id` y las políticas RLS solo dejan acceder a ese garaje. La sincronización llega en la fase 5.
+1. Crea un proyecto gratuito en [supabase.com](https://supabase.com).
+2. En *SQL Editor* pega `supabase/schema.sql` entero y ejecútalo (se puede volver a ejecutar: no borra nada).
+3. En la app, *Ajustes > Sincronización y garaje compartido*: pega la URL del proyecto y la clave **anon** (*Project Settings > API*) y pulsa *Conectar*. También se pueden poner en `local.properties` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) al compilar.
+
+No hay cuentas: la app envía el identificador del garaje en la cabecera `x-garage-id` y las políticas RLS solo dejan acceder a ese garaje. `data/sync/SyncManager.kt` sube lo cambiado (upsert por id, gana el `updatedAt` más reciente, los borrados viajan como `deleted`) y baja lo cambiado según `server_at`, la hora del servidor que pone un trigger. Se sincroniza al abrir, cada 30 min y unos segundos después de cada cambio. Para compartir el coche, la otra persona pega el **código del garaje** en *Unirme a un garaje* y sus datos se suman a los tuyos. Las fotos de tickets todavía no se suben (quedan en el móvil y en la copia de seguridad).
 
 ## Pagos del banco
 
