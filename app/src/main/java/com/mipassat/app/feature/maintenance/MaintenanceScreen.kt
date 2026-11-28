@@ -86,14 +86,15 @@ val CarZone.label: String
 
 /**
  * Taller: estado de cada mantenimiento con barra de progreso, historial por tipo,
- * alta y edición de registros e intervalos. [initialZone] llega al tocar una zona del coche 3D.
+ * alta y edición de registros e intervalos. [initialZone] llega al tocar una zona del coche 3D y
+ * [initialType] al elegir una pieza del vano motor (abre su ficha).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MaintenanceScreen(initialZone: CarZone? = null, vm: MaintenanceViewModel = hiltViewModel()) {
+fun MaintenanceScreen(initialZone: CarZone? = null, initialType: MaintenanceType? = null, vm: MaintenanceViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var zone by rememberSaveable(initialZone) { mutableStateOf(initialZone) }
-    var openType by rememberSaveable { mutableStateOf<MaintenanceType?>(null) }
+    var openType by rememberSaveable(initialType) { mutableStateOf(initialType) }
     var editing by remember { mutableStateOf<MaintenanceEntity?>(null) }
     var editorType by remember { mutableStateOf<MaintenanceType?>(null) }
     var showEditor by remember { mutableStateOf(false) }

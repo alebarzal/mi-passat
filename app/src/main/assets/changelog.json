@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.7.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Al abrir el capó se ven las piezas del vano motor en 3D: aceite, refrigerante, líquido de frenos, limpiaparabrisas, batería, filtro de aire, filtro de gasoil, distribución y correa de accesorios",
+      "Cada pieza tiene su punto con el color de su estado; al tocarla se resalta y se explica qué revisar y cuánto falta",
+      "Nueva tarjeta «Vano motor» con todas las piezas; desde cada una se abre su ficha en Taller",
+      "Nuevos tipos de mantenimiento: líquido limpiaparabrisas (cada 6 meses) y correa de accesorios (120.000 km u 8 años), también al importar facturas"
+    ]
+  },
+  {
     "version": "0.6.1",
     "date": "28 nov 2026",
     "changes": [

@@ -19,6 +19,7 @@ import { KHRMaterialsUnlit } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { writeFileSync, statSync } from 'node:fs';
+import { addEngineBay, BAY_HOTSPOTS } from './engine-bay.mjs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -325,6 +326,8 @@ const hud = {
     plate: [rearPlate[0] - 0.01, rearPlate[1], 0].map(r3),
     // Ventanilla del conductor (lado izquierdo, -Z): abre la puerta y muestra el interior.
     interior: [0.32, 1.0, -0.79],
+    // Piezas del vano motor (se ven con el capó abierto).
+    ...BAY_HOTSPOTS,
   },
 };
 
@@ -496,16 +499,9 @@ PANELS.forEach((panel, k) => {
 // Por dentro los paneles y la carrocería también se ven al abrir: chapa a dos caras.
 root.listMaterials().find(m => m.getName() === 'pintura_gris_oscuro')?.setDoubleSided(true);
 
-// Vano motor y maletero: al abrir no debe verse el suelo a través del coche.
+// Maletero: al abrir no debe verse el suelo a través del coche.
 const makeMat = (name, color, metallic, roughness) =>
   doc.createMaterial(name).setBaseColorFactor([...color, 1]).setMetallicFactor(metallic).setRoughnessFactor(roughness);
-const bayMat = makeMat('vano', [0.012, 0.012, 0.013], 0, 0.9);
-const engineMat = makeMat('motor', [0.06, 0.062, 0.066], 0.5, 0.45);
-const engineCoverMat = makeMat('tapa_motor', [0.02, 0.02, 0.022], 0.1, 0.55);
-const oilMat = makeMat('tapon_aceite', [0.85, 0.55, 0.03], 0, 0.4);
-const coolantMat = makeMat('deposito_refrigerante', [0.75, 0.74, 0.7], 0, 0.35);
-const pinkMat = makeMat('tapon_refrigerante', [0.8, 0.12, 0.45], 0, 0.4);
-const blueMat = makeMat('tapon_limpiaparabrisas', [0.08, 0.3, 0.85], 0, 0.4);
 const carpetMat = makeMat('moqueta_maletero', [0.018, 0.018, 0.02], 0, 1);
 
 /** Caja alineada con los ejes, de min a max. */
@@ -522,28 +518,8 @@ function addBox(name, min, max, material) {
     .setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N)));
   root.listScenes()[0].addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
 }
-/** Tapón: cilindro vertical (prisma de 16 lados) con base en (x, y, z). */
-function addCap(name, [x, y, z], r, h, material) {
-  const P = [], N = [], S = 16;
-  for (let i = 0; i < S; i++) {
-    const a0 = i / S * 2 * Math.PI, a1 = (i + 1) / S * 2 * Math.PI;
-    const p = (a, yy) => [x + Math.cos(a) * r, yy, z + Math.sin(a) * r];
-    const n = a => [Math.cos(a), 0, Math.sin(a)];
-    for (const [pp, nn] of [[p(a0, y), n(a0)], [p(a1, y + h), n(a1)], [p(a1, y), n(a1)], [p(a0, y), n(a0)], [p(a0, y + h), n(a0)], [p(a1, y + h), n(a1)]]) { P.push(...pp); N.push(...nn); }
-    for (const pp of [[x, y + h, z], p(a1, y + h), p(a0, y + h)]) { P.push(...pp); N.push(0, 1, 0); }
-  }
-  const prim = doc.createPrimitive().setMaterial(material)
-    .setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N)));
-  root.listScenes()[0].addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
-}
-// Motor (siempre por debajo del capó cerrado: el capó va de y≈0,95 atrás a y≈0,78 delante).
-addBox('vano_motor', [1.27, 0.34, -0.66], [2.16, 0.66, 0.66], bayMat);
-addBox('bloque_motor', [1.42, 0.62, -0.42], [1.92, 0.76, 0.32], engineMat);
-addBox('tapa_motor', [1.46, 0.76, -0.36], [1.86, 0.8, 0.26], engineCoverMat);
-addCap('tapon_aceite', [1.62, 0.8, -0.05], 0.03, 0.035, oilMat);
-addBox('deposito_refrigerante', [1.34, 0.64, 0.42], [1.5, 0.82, 0.58], coolantMat);
-addCap('tapon_refrigerante', [1.42, 0.82, 0.5], 0.032, 0.03, pinkMat);
-addCap('tapon_limpiaparabrisas', [1.98, 0.66, -0.56], 0.028, 0.06, blueMat);
+// Vano motor: motor, depósitos, batería, filtros, distribución... (ver engine-bay.mjs).
+addEngineBay(doc, acc);
 // Maletero: suelo enmoquetado y respaldo de los asientos traseros.
 addBox('suelo_maletero', [-2.25, 0.42, -0.6], [-1.5, 0.5, 0.6], carpetMat);
 addBox('fondo_maletero', [-1.58, 0.5, -0.6], [-1.5, 0.95, 0.6], carpetMat);

@@ -83,6 +83,19 @@ class InvoiceParserTest {
         assertEquals(42.01, p.records.sumOf { it.cost }, 0.001)
     }
 
+    @Test fun correa_de_accesorios_y_limpiaparabrisas_no_se_confunden_con_distribucion() {
+        val text = """
+            Norauto
+            Fecha factura: 10/04/2026
+            4410 - CORREA AUXILIAR POLY-V 6PK1153 30.50
+            4420 - LIQUIDO LIMPIAPARABRISAS 5L 6.90
+            Total Impuestos Incluidos 37.40 €
+        """.trimIndent()
+        val p = InvoiceParser.parse(text)
+        assertEquals(setOf(MaintenanceType.CORREA_ACCESORIOS, MaintenanceType.LIMPIAPARABRISAS), p.records.map { it.type }.toSet())
+        assertEquals(37.40, p.records.sumOf { it.cost }, 0.001)
+    }
+
     @Test fun ticket_de_gasolinera() {
         val text = """
             REPSOL

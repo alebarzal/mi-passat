@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,8 +54,13 @@ import com.mipassat.app.core.ui.HudValue
 import com.mipassat.app.core.ui.StatusDot
 import com.mipassat.app.core.util.Format
 import com.mipassat.app.domain.CarZone
+import com.mipassat.app.domain.MaintenanceStatus
+import com.mipassat.app.domain.MaintenanceType
 import com.mipassat.app.domain.Status
 import com.mipassat.app.feature.dashboard.car3d.CarViewer
+import com.mipassat.app.feature.dashboard.car3d.EnginePart
+import com.mipassat.app.feature.maintenance.remainingText
+import java.time.LocalDate
 import com.mipassat.app.feature.dashboard.car3d.Hotspot
 
 /**
@@ -63,6 +70,7 @@ import com.mipassat.app.feature.dashboard.car3d.Hotspot
 fun DashboardScreen(
     onOpenMaintenance: (CarZone?) -> Unit,
     onOpenFuel: () -> Unit,
+    onOpenType: (MaintenanceType) -> Unit = { onOpenMaintenance(it.zone) },
     vm: DashboardViewModel = hiltViewModel(),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -85,13 +93,22 @@ fun DashboardScreen(
             onHotspot = vm::focus,
             onClearFocus = vm::clearFocus,
             sweepKey = s.refuelSweep,
+            bayStatus = s.engineBay.associate { it.part to it.status.status },
+            selectedPart = s.selectedPart,
+            onEnginePart = vm::selectPart,
             modifier = Modifier.fillMaxWidth().height(380.dp),
         )
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AnimatedVisibility(s.focused != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 s.focused?.let { h ->
-                    FocusPanel(h, s, onClose = vm::clearFocus, onOpen = {
+                    if (h == Hotspot.HOOD) EngineBayPanel(
+                        s,
+                        onSelect = vm::selectPart,
+                        onOpenType = { vm.clearFocus(); onOpenType(it) },
+                        onOpenAll = { vm.clearFocus(); onOpenMaintenance(CarZone.ENGINE) },
+                        onClose = vm::clearFocus,
+                    ) else FocusPanel(h, s, onClose = vm::clearFocus, onOpen = {
                         vm.clearFocus()
                         if (h.zone == CarZone.FUEL) onOpenFuel() else onOpenMaintenance(h.zone)
                     })
@@ -241,6 +258,121 @@ private fun FocusPanel(h: Hotspot, s: DashboardState, onClose: () -> Unit, onOpe
             TextButton(onClick = onClose) { Text("Cerrar", color = Hud.TextMuted) }
         }
     }
+}
+
+/**
+ * Capó abierto: lo que hay que revisar en el vano motor, pieza a pieza. La pieza elegida (aquí o
+ * tocándola en el coche) se despliega con qué mirar, lo que falta y el acceso a su historial.
+ */
+@Composable
+private fun EngineBayPanel(
+    s: DashboardState,
+    onSelect: (EnginePart?) -> Unit,
+    onOpenType: (MaintenanceType) -> Unit,
+    onOpenAll: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val overall = s.zoneStatus[CarZone.ENGINE] ?: Status.UNKNOWN
+    val selected = s.engineBay.firstOrNull { it.part == s.selectedPart }
+    GlassCard(accent = Hud.status(overall).takeIf { overall != Status.UNKNOWN } ?: Hud.Cyan) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                HudLabel("Capó abierto", color = Hud.Cyan)
+                Text("Vano motor", style = MaterialTheme.typography.titleMedium, color = Hud.Text)
+            }
+            StatusDot(overall)
+        }
+        val pending = s.engineBay.count { it.status.status == Status.SOON || it.status.status == Status.OVERDUE }
+        val hint = "Toca una pieza en el coche o en la lista para ver qué revisar."
+        Text(
+            when (pending) {
+                0 -> hint
+                1 -> "1 cosa pide atención. $hint"
+                else -> "$pending cosas piden atención. $hint"
+            },
+            style = MaterialTheme.typography.bodySmall, color = Hud.TextMuted,
+        )
+
+        AnimatedVisibility(selected != null, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            // Mientras se cierra, selected ya es null: se recuerda la última para que no salte.
+            val last = remember { arrayOfNulls<BayItem>(1) }
+            if (selected != null) last[0] = selected
+            last[0]?.let { item -> PartDetail(item, onOpen = { onOpenType(item.part.type) }) }
+        }
+
+        Column {
+            s.engineBay.forEach { item -> PartRow(item, item.part == s.selectedPart) { onSelect(item.part) } }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onOpenAll, colors = ButtonDefaults.buttonColors(containerColor = Hud.Cyan, contentColor = Hud.Background)) {
+                Text("Ver todo en Taller")
+            }
+            TextButton(onClick = onClose) { Text("Cerrar", color = Hud.TextMuted) }
+        }
+    }
+}
+
+@Composable
+private fun PartDetail(item: BayItem, onOpen: () -> Unit) {
+    val st = item.status
+    val color = Hud.status(st.status)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Color(0x14FFFFFF), RoundedCornerShape(12.dp))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(st.type.label, style = MaterialTheme.typography.titleSmall, color = Hud.Text, modifier = Modifier.weight(1f))
+            StatusDot(st.status)
+        }
+        st.last?.let { last ->
+            val km = last.odometerKm?.let { " · ${Format.km(it)} km" } ?: ""
+            Text("Último: ${Format.date(last.date)}$km", style = MaterialTheme.typography.bodySmall, color = Hud.TextMuted)
+        }
+        Text(remainingText(st), style = MaterialTheme.typography.bodySmall, color = if (st.status == Status.UNKNOWN) Hud.TextMuted else color)
+        st.progress?.let { HudProgress(it.toFloat(), st.status, Modifier.padding(vertical = 4.dp)) }
+        Text(item.part.check, style = MaterialTheme.typography.bodySmall, color = Hud.Text)
+        TextButton(onClick = onOpen, contentPadding = PaddingValues(0.dp)) {
+            Text(if (st.last == null) "Añadir el último" else "Ver historial y añadir", color = Hud.Cyan)
+        }
+    }
+}
+
+@Composable
+private fun PartRow(item: BayItem, selected: Boolean, onClick: () -> Unit) {
+    val st = item.status
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) Hud.Cyan.copy(alpha = 0.10f) else Color.Transparent, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(st.status)
+        Spacer(Modifier.width(10.dp))
+        Text(st.type.label, style = MaterialTheme.typography.bodyMedium, color = Hud.Text, modifier = Modifier.weight(1f), maxLines = 1)
+        Text(
+            shortRemaining(st), style = MaterialTheme.typography.labelMedium, maxLines = 1,
+            color = if (st.status == Status.UNKNOWN) Hud.TextMuted else Hud.status(st.status),
+        )
+    }
+}
+
+/** Lo que falta, en corto, para la lista del vano: km si se cuentan por km; si no, la fecha. */
+private fun shortRemaining(st: MaintenanceStatus): String {
+    if (st.last == null) return "Sin registro"
+    if (st.status == Status.OVERDUE) return "Vencido"
+    st.kmLeft?.let { return "${Format.km(it)} km" }
+    st.dueDate?.let {
+        val days = it.toEpochDay() - LocalDate.now().toEpochDay()
+        return if (days <= 60) "$days días" else Format.date(it)
+    }
+    return "Hecho"
 }
 
 @Composable

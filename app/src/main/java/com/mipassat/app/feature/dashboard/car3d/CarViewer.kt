@@ -92,6 +92,8 @@ private val SceneBlack = Color.Black
  *
  * @param focused zona enfocada (zoom de cámara y atenuación del resto) o null.
  * @param sweepKey cambia de valor para lanzar el barrido de luz (p. ej. al registrar un repostaje).
+ * @param bayStatus estado de cada pieza del vano motor: con el capó abierto se ven como puntos tocables.
+ * @param selectedPart pieza del vano resaltada, o null.
  */
 @Composable
 fun CarViewer(
@@ -102,6 +104,9 @@ fun CarViewer(
     onClearFocus: () -> Unit,
     modifier: Modifier = Modifier,
     sweepKey: Int = 0,
+    bayStatus: Map<EnginePart, Status> = emptyMap(),
+    selectedPart: EnginePart? = null,
+    onEnginePart: (EnginePart) -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -257,6 +262,7 @@ fun CarViewer(
         0f, 1f, infiniteRepeatable(tween(1500), RepeatMode.Restart), label = "pulso",
     )
     val focusedState by rememberUpdatedState(focused)
+    val onPart by rememberUpdatedState(onEnginePart)
     val textMeasurer = rememberTextMeasurer()
     val calloutLayout = remember { CalloutLayout() }
 
@@ -339,13 +345,23 @@ fun CarViewer(
                     detectTapGestures { tap ->
                         lastTouch = System.currentTimeMillis()
                         val proj = projection ?: return@detectTapGestures
+                        val touch = with(density) { 44.dp.toPx() }
+                        // Con el capó abierto, primero las piezas del vano.
+                        if (focusedState == Hotspot.HOOD && hoodOpen.value > BAY_VISIBLE_FROM) {
+                            val part = EnginePart.entries
+                                .mapNotNull { pt -> proj.toScreen(hud.position(pt))?.let { pt to (it - tap).getDistance() } }
+                                .filter { it.second < touch * 0.75f }
+                                .minByOrNull { it.second }?.first
+                            if (part != null) { onPart(part); return@detectTapGestures }
+                        }
                         val hit = Hotspot.entries
+                            .filterNot { it == Hotspot.HOOD && focusedState == Hotspot.HOOD }
                             .mapNotNull { h ->
                                 val p = hotspotPosition(hud, h, proj)
                                 if (!proj.faces(p, hotspotNormal(h, proj, hud))) return@mapNotNull null
                                 proj.toScreen(p)?.let { h to (it - tap).getDistance() }
                             }
-                            .filter { it.second < with(density) { 44.dp.toPx() } }
+                            .filter { it.second < touch }
                             .minByOrNull { it.second }?.first
                         if (hit != null) onHotspot(hit) else if (focusedState != null) onClearFocus()
                     }
@@ -394,10 +410,15 @@ fun CarViewer(
                 )
             }
 
+            // Piezas del vano motor: aparecen al terminar de abrirse el capó.
+            val bayA = if (focused == Hotspot.HOOD) ((hoodOpen.value - BAY_VISIBLE_FROM) / (1f - BAY_VISIBLE_FROM)).coerceIn(0f, 1f) else 0f
+
             // 6) Puntos interactivos con color de estado (los avisos laten).
             if (t >= 0.85f) {
                 val a = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
                 for (h in Hotspot.entries) {
+                    // Con el capó abierto su punto quedaría en medio del motor: mandan las piezas.
+                    if (h == Hotspot.HOOD && focused == Hotspot.HOOD) continue
                     val p = hotspotPosition(hud, h, proj)
                     if (!proj.faces(p, hotspotNormal(h, proj, hud))) continue
                     val s = proj.toScreen(p) ?: continue
@@ -413,6 +434,9 @@ fun CarViewer(
                 }
             }
 
+            // 6b) Piezas del vano con su rótulo; la elegida, resaltada.
+            if (bayA > 0f) drawEngineBay(textMeasurer, hud, proj, bayStatus, selectedPart, bayA, pulse)
+
             // 7) Líneas desplegables hacia las tarjetas.
             val ci = calloutsIn.value
             if (ci > 0f) {
@@ -426,10 +450,12 @@ fun CarViewer(
                 calloutLayout.assign(placed.map { it.first.zone to it.third }, size, this)
                 placed.forEachIndexed { i, (c, h, a) ->
                     val visible = focused == null || focused.zone == c.zone
+                    // Con el vano a la vista, las tarjetas se apartan para dejar sitio a las piezas.
+                    val bayFade = 1f - bayA
                     val stagger = ((ci - i * 0.12f) / 0.64f).coerceIn(0f, 1f)
                     if (stagger <= 0f) return@forEachIndexed
                     val rect = calloutLayout.rectFor(c.zone, size, this) ?: return@forEachIndexed
-                    drawCallout(textMeasurer, c, a, rect, calloutRoute(a, rect, size, this), stagger, if (visible) 1f else 0.18f)
+                    drawCallout(textMeasurer, c, a, rect, calloutRoute(a, rect, size, this), stagger, (if (visible) 1f else 0.18f) * bayFade)
                 }
             }
         }
@@ -451,6 +477,8 @@ private const val IDLE_MS = 3500L
 private const val HOOD_ANGLE = 52f
 private const val TRUNK_ANGLE = -62f
 private const val DOOR_ANGLE = -60f
+/** Apertura del capó (0..1) a partir de la cual se ven y se pueden tocar las piezas del vano. */
+private const val BAY_VISIBLE_FROM = 0.6f
 /**
  * Brillo emisivo de faros (blanco algo frío, LED) y pilotos de freno (rojo). Filament escala la
  * emisión con la exposición de la cámara, por eso los valores son altos; el bloom hace el halo.
@@ -618,6 +646,49 @@ private class CalloutLayout {
         val p = pos[zone]?.let { it + (target.topLeft - it) * 0.18f } ?: target.topLeft
         pos[zone] = p
         return Rect(p, target.size)
+    }
+}
+
+/**
+ * Puntos de las piezas del vano motor con su rótulo. El rótulo va hacia fuera (a la izquierda de los
+ * puntos de la mitad izquierda y a la derecha de los otros) para no tapar el motor.
+ */
+private fun DrawScope.drawEngineBay(
+    tm: TextMeasurer,
+    hud: CarHudModel,
+    proj: Projection,
+    status: Map<EnginePart, Status>,
+    selected: EnginePart?,
+    alpha: Float,
+    pulse: Float,
+) {
+    val r = 4.5.dp.toPx()
+    val pad = 6.dp.toPx()
+    for (part in EnginePart.entries) {
+        val s = proj.toScreen(hud.position(part)) ?: continue
+        val st = status[part] ?: Status.UNKNOWN
+        val col = if (st == Status.UNKNOWN) Hud.Cyan else Hud.status(st)
+        val isSel = part == selected
+        val a = alpha * if (selected == null || isSel) 1f else 0.55f
+        if (isSel) drawCircle(col.copy(alpha = (1f - pulse) * 0.6f * a), radius = r * (1.6f + pulse * 2.6f), center = s)
+        else if (st == Status.SOON || st == Status.OVERDUE) drawCircle(col.copy(alpha = (1f - pulse) * 0.4f * a), radius = r * (1.3f + pulse * 1.8f), center = s)
+        drawCircle(Color.Black.copy(alpha = 0.55f * a), radius = r * 1.9f, center = s)
+        drawCircle(col.copy(alpha = a), radius = r, center = s, style = Stroke(1.5.dp.toPx()))
+        drawCircle(col.copy(alpha = a), radius = r * 0.45f, center = s)
+
+        val text = tm.measure(
+            part.short,
+            TextStyle(color = (if (isSel) Hud.Text else Hud.Text.copy(alpha = 0.85f)).copy(alpha = a),
+                fontSize = if (isSel) 11.sp else 9.5.sp, fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium),
+            maxLines = 1,
+        )
+        val w = text.size.width + pad * 2; val h = text.size.height + pad * 0.8f
+        val toLeft = s.x < size.width / 2
+        val x = (if (toLeft) s.x - r * 2.2f - w else s.x + r * 2.2f).coerceIn(2f, size.width - w - 2f)
+        val y = (s.y - h / 2).coerceIn(2f, size.height - h - 2f)
+        drawRoundRect(Color(0xE00A131C).copy(alpha = 0.85f * a), Offset(x, y), Size(w, h), CornerRadius(h / 2))
+        drawRoundRect(col.copy(alpha = (if (isSel) 0.9f else 0.45f) * a), Offset(x, y), Size(w, h), CornerRadius(h / 2), style = Stroke(1.dp.toPx()))
+        drawText(text, topLeft = Offset(x + pad, y + pad * 0.4f))
     }
 }
 

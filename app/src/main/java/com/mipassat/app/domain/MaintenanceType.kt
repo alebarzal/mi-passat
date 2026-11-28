@@ -28,6 +28,10 @@ enum class MaintenanceType(
     BATERIA("Batería", null, 60, CarZone.ENGINE),
     DISTRIBUCION("Correa de distribución", 210_000, 120, CarZone.ENGINE),
     REFRIGERANTE("Líquido refrigerante", null, 60, CarZone.ENGINE),
+    /** Rellenar el depósito del limpiaparabrisas (en invierno, con anticongelante). */
+    LIMPIAPARABRISAS("Líquido limpiaparabrisas", null, 6, CarZone.ENGINE),
+    /** Correa poly-V del alternador y el compresor del aire acondicionado. */
+    CORREA_ACCESORIOS("Correa de accesorios", 120_000, 96, CarZone.ENGINE),
     REVISION("Revisión general", 30_000, 24, CarZone.GENERAL),
     /** Diagnosis, chequeos y controles de niveles: cuentan en el gasto, sin intervalo ni avisos. */
     CHEQUEOS("Chequeos y controles", null, null, CarZone.GENERAL),

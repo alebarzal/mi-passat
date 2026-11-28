@@ -31,6 +31,7 @@ import androidx.compose.animation.fadeOut
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.mipassat.app.domain.CarZone
+import com.mipassat.app.domain.MaintenanceType
 import com.mipassat.app.feature.dashboard.DashboardScreen
 import com.mipassat.app.feature.maintenance.MaintenanceScreen
 import com.mipassat.app.feature.update.UpdateDialogs
@@ -89,14 +90,20 @@ fun MiPassatNavHost() {
                     DashboardScreen(
                         onOpenMaintenance = { zone -> go(Tab.MAINTENANCE.route + (zone?.let { "?zona=${it.name}" } ?: "")) },
                         onOpenFuel = { go(Tab.FUEL.route) },
+                        // Una pieza del vano motor: Taller con su zona y la ficha de ese tipo abierta.
+                        onOpenType = { t -> go(Tab.MAINTENANCE.route + "?zona=${t.zone.name}&tipo=${t.name}") },
                     )
                 }
                 composable(
-                    Tab.MAINTENANCE.route + "?zona={zona}",
-                    arguments = listOf(navArgument("zona") { type = NavType.StringType; nullable = true }),
+                    Tab.MAINTENANCE.route + "?zona={zona}&tipo={tipo}",
+                    arguments = listOf(
+                        navArgument("zona") { type = NavType.StringType; nullable = true },
+                        navArgument("tipo") { type = NavType.StringType; nullable = true },
+                    ),
                 ) { e ->
                     val zone = e.arguments?.getString("zona")?.let { z -> CarZone.entries.firstOrNull { it.name == z } }
-                    MaintenanceScreen(initialZone = zone)
+                    val type = e.arguments?.getString("tipo")?.let { MaintenanceType.from(it) }
+                    MaintenanceScreen(initialZone = zone, initialType = type)
                 }
                 composable(Tab.FUEL.route) { FuelScreen() }
                 composable(Tab.SETTINGS.route) { SettingsScreen() }

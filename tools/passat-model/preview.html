@@ -26,7 +26,8 @@ const view = new URLSearchParams(location.search).get('v') || 'front34';
 const views = { front34: [4.6, 1.8, 4.2], side: [0, 1.0, 7], rear34: [-4.6, 1.8, -4.2], top: [0.01, 8, 0] };
 const custom = new URLSearchParams(location.search).get('p');
 cam.position.set(...(custom ? custom.split(',').map(Number) : views[view]));
-const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.6, 0); ctl.update();
+// ?t=x,y,z cambia el punto al que mira la cámara (p. ej. el vano motor: ?p=5.44,3.6,1.26&t=1.65,0.75,0).
+const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(...(new URLSearchParams(location.search).get('t')?.split(',').map(Number) ?? [0, 0.6, 0])); ctl.update();
 scene.add(new THREE.GridHelper(12, 24, 0x1f5f8f, 0x15202b));
 // ?m=custom carga el modelo importado (import.mjs); ?hud=1 dibuja el wireframe y los puntos del HUD.
 const q = new URLSearchParams(location.search), suffix = q.get('m') === 'custom' ? '_custom' : '';

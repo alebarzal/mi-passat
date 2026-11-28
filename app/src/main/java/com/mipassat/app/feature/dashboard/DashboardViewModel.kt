@@ -15,6 +15,7 @@ import com.mipassat.app.domain.MaintenanceStatus
 import com.mipassat.app.domain.MaintenanceType
 import com.mipassat.app.domain.Status
 import com.mipassat.app.feature.dashboard.car3d.Callout
+import com.mipassat.app.feature.dashboard.car3d.EnginePart
 import com.mipassat.app.feature.dashboard.car3d.Hotspot
 import com.mipassat.app.feature.maintenance.remainingText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,7 +43,14 @@ data class DashboardState(
     val refuelSweep: Int = 0,
     /** Lo que se enseña al abrir la puerta del conductor: filtro de habitáculo y revisión general. */
     val interior: List<Pair<String, Status>> = emptyList(),
+    /** Lo que se revisa con el capó abierto, pieza a pieza. */
+    val engineBay: List<BayItem> = emptyList(),
+    /** Pieza del vano elegida (en el 3D o en la lista), o null. */
+    val selectedPart: EnginePart? = null,
 )
+
+/** Una pieza del vano motor con el estado de su mantenimiento. */
+data class BayItem(val part: EnginePart, val status: MaintenanceStatus)
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
@@ -52,6 +60,7 @@ class DashboardViewModel @Inject constructor(
 
     private val focused = MutableStateFlow<Hotspot?>(null)
     private val sweep = MutableStateFlow(0)
+    private val part = MutableStateFlow<EnginePart?>(null)
     private var lastRefuelCount = -1
 
     init {
@@ -62,11 +71,17 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    val state: StateFlow<DashboardState> = combine(repo.data, focused, sweep) { data, f, s -> build(data, f, s) }
+    val state: StateFlow<DashboardState> = combine(repo.data, focused, sweep, part) { data, f, s, p -> build(data, f, s, p) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardState())
 
-    fun focus(h: Hotspot) { focused.value = h }
-    fun clearFocus() { focused.value = null }
+    fun focus(h: Hotspot) { focused.value = h; part.value = null }
+    fun clearFocus() { focused.value = null; part.value = null }
+
+    /** Elige una pieza del vano (abre el capó si no lo estaba); tocar la misma la suelta. */
+    fun selectPart(p: EnginePart?) {
+        if (p != null) focused.value = Hotspot.HOOD
+        part.value = if (p == part.value) null else p
+    }
 
     /** Datos iniciales: km actuales y nivel aproximado del depósito. */
     fun saveSetup(km: Int?, fuelLevel: Float) = viewModelScope.launch {
@@ -75,7 +90,7 @@ class DashboardViewModel @Inject constructor(
         settings.setFuelAnchor(fuelLevel.toDouble(), LocalDate.now().toEpochDay())
     }
 
-    private fun build(d: GarageData, f: Hotspot?, s: Int): DashboardState {
+    private fun build(d: GarageData, f: Hotspot?, s: Int, p: EnginePart?): DashboardState {
         val today = LocalDate.now()
         val km = d.currentKm
         val defaultL100 = if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2
@@ -101,8 +116,13 @@ class DashboardViewModel @Inject constructor(
             fuel.levelNow < 0.25 -> Status.SOON
             else -> Status.OK
         }
+        val bay = EnginePart.entries.map { part -> BayItem(part, statuses.first { it.type == part.type }) }
         val zones = CarZone.entries.associateWith { MaintenanceCalculator.zoneStatus(statuses, it) }
-            .toMutableMap().apply { this[CarZone.FUEL] = fuelStatus }
+            .toMutableMap().apply {
+                this[CarZone.FUEL] = fuelStatus
+                // El punto del capó resume todo el vano (el líquido de frenos también se mira ahí).
+                this[CarZone.ENGINE] = worst(bay.map { it.status.status } + getValue(CarZone.ENGINE))
+            }
 
         // Lanza el barrido de luz cuando aparece un repostaje nuevo.
         if (lastRefuelCount >= 0 && d.refuels.size > lastRefuelCount) sweep.value = s + 1
@@ -120,9 +140,18 @@ class DashboardViewModel @Inject constructor(
             needsSetup = km == null && fuel.levelNow == null,
             focused = f,
             refuelSweep = s,
+            engineBay = bay,
+            selectedPart = p.takeIf { f == Hotspot.HOOD },
             interior = statuses.filter { it.type == MaintenanceType.FILTRO_HABITACULO || it.type == MaintenanceType.REVISION }
                 .map { "${it.type.label}: ${remainingText(it).replaceFirstChar { c -> c.lowercase() }}" to it.status },
         )
+    }
+
+    private fun worst(s: List<Status>): Status = when {
+        Status.OVERDUE in s -> Status.OVERDUE
+        Status.SOON in s -> Status.SOON
+        Status.OK in s -> Status.OK
+        else -> Status.UNKNOWN
     }
 
     private fun callouts(st: List<MaintenanceStatus>, fuel: FuelEstimate, fuelStatus: Status, km: Int?, plate: String): List<Callout> {

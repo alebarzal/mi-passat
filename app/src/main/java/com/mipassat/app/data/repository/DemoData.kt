@@ -67,6 +67,9 @@ object DemoData {
             // Batería y distribución.
             m(MaintenanceType.BATERIA, ago(36), 108_000, 139.0, "Norauto", "Varta Silver Dynamic AGM 70 Ah"),
             m(MaintenanceType.DISTRIBUCION, ago(48), 96_500, 640.0, taller, "Kit de distribución con bomba de agua"),
+            m(MaintenanceType.CORREA_ACCESORIOS, ago(48), 96_500, 38.0, taller, "Cambiada con la distribución"),
+            // Limpiaparabrisas: rellenado hace 5 meses y medio, toca pronto (ámbar).
+            m(MaintenanceType.LIMPIAPARABRISAS, ago(5, 15), 136_000, 6.0, null, "5 L con anticongelante"),
             // Documentos: ITV pronto, seguro y impuesto al día.
             m(MaintenanceType.ITV, ago(11, 8), 137_500, 41.0, "ITV Applus", "Favorable", due = ago(11, 8).plusYears(1)),
             m(MaintenanceType.SEGURO, ago(9), null, 412.0, "Mapfre", "Todo riesgo con franquicia de 300 €", due = ago(9).plusYears(1)),
