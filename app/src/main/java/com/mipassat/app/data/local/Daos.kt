@@ -143,3 +143,21 @@ interface ParkingDao {
     @Query("SELECT * FROM parking WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<ParkingEntity>
 }
+
+@Dao
+interface DocumentDao {
+    @Query("SELECT * FROM documents WHERE garageId = :garageId AND deleted = 0 ORDER BY kind, title")
+    fun observe(garageId: String): Flow<List<DocumentEntity>>
+
+    @Upsert suspend fun upsert(item: DocumentEntity)
+    @Upsert suspend fun upsertAll(items: List<DocumentEntity>)
+
+    @Query("UPDATE documents SET deleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun markDeleted(id: String, now: Long)
+
+    @Query("UPDATE documents SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
+    @Query("SELECT * FROM documents WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<DocumentEntity>
+}

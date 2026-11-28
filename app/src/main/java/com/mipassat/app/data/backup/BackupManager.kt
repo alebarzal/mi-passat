@@ -40,6 +40,9 @@ data class Backup(
     val odometer: List<OdometerEntity>,
     val trips: List<com.mipassat.app.data.local.TripEntity> = emptyList(),
     val parking: List<com.mipassat.app.data.local.ParkingEntity> = emptyList(),
+    val documents: List<com.mipassat.app.data.local.DocumentEntity> = emptyList(),
+    /** Archivos de la guantera: nombre -> Base64. */
+    val gloveboxFiles: Map<String, String> = emptyMap(),
     /** Fotos de tickets: nombre de archivo -> contenido en Base64. */
     val tickets: Map<String, String> = emptyMap(),
 ) {
@@ -70,6 +73,7 @@ class BackupManager @Inject constructor(
     private val garage: com.mipassat.app.data.repository.GarageRepository,
 ) {
     private val ticketsDir get() = File(context.filesDir, "tickets")
+    private val gloveboxDir get() = File(context.filesDir, "guantera")
 
     suspend fun create(): Backup = withContext(Dispatchers.IO) {
         val g = settings.ensureGarageId()
@@ -86,6 +90,9 @@ class BackupManager @Inject constructor(
             odometer = db.odometerDao().changedSince(g, -1),
             trips = db.tripDao().changedSince(g, -1),
             parking = db.parkingDao().changedSince(g, -1),
+            documents = db.documentDao().changedSince(g, -1),
+            gloveboxFiles = gloveboxDir.listFiles().orEmpty().filter { it.isFile }
+                .associate { it.name to Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) },
             tickets = ticketsDir.listFiles().orEmpty().filter { it.isFile }
                 .associate { it.name to Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) },
         )
@@ -126,12 +133,19 @@ class BackupManager @Inject constructor(
             b.odometer.forEach { db.odometerDao().upsert(it.copy(garageId = g, updatedAt = now)) }
             db.tripDao().upsertAll(b.trips.map { it.copy(garageId = g, updatedAt = now) })
             db.parkingDao().upsertAll(b.parking.map { it.copy(garageId = g, updatedAt = now) })
+            db.documentDao().upsertAll(b.documents.map { it.copy(garageId = g, updatedAt = now) })
         }
         settings.setPlate(b.settings.plate)
         runCatching { FuelType.valueOf(b.settings.fuelType) }.getOrNull()?.let { settings.setFuelType(it) }
         settings.setTankCapacity(b.settings.tankCapacityL)
         val level = b.settings.fuelAnchorLevel; val day = b.settings.fuelAnchorDate
         if (level != null && day != null) settings.setFuelAnchor(level, day) else settings.clearFuelAnchor()
+        gloveboxDir.mkdirs()
+        b.gloveboxFiles.forEach { (name, data) ->
+            if (name.isNotBlank() && !name.contains('/') && !name.contains('\\') && name != "..") {
+                File(gloveboxDir, name).writeBytes(Base64.decode(data, Base64.NO_WRAP))
+            }
+        }
         ticketsDir.mkdirs()
         ticketsDir.listFiles()?.forEach { it.delete() }
         b.tickets.forEach { (name, data) ->

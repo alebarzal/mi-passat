@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.12.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Gasolineras: precios oficiales de hoy cerca de ti, la más barata primero, con lo que ahorras al llenar y el camino hasta ella",
+      "Guantera: fotos o PDF del permiso de circulación, ficha técnica, seguro, ITV... con aviso de caducidad",
+      "OBD2 con un adaptador ELM327 Bluetooth: datos en vivo, averías del motor con explicación, borrar códigos y usar el nivel del depósito real",
+      "Accesos directos en Inicio y aviso de depósito bajo con enlace a la gasolinera más barata"
+    ]
+  },
+  {
     "version": "0.11.0",
     "date": "28 nov 2026",
     "changes": [

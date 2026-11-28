@@ -8,6 +8,7 @@ import com.mipassat.app.data.local.MaintenanceEntity
 import com.mipassat.app.data.local.MaintenanceIntervalEntity
 import com.mipassat.app.data.local.OdometerEntity
 import com.mipassat.app.data.local.ParkingEntity
+import com.mipassat.app.data.local.DocumentEntity
 import com.mipassat.app.data.local.TripEntity
 import com.mipassat.app.data.local.RefuelEntity
 import com.mipassat.app.data.settings.CarSettings
@@ -89,6 +90,13 @@ class GarageRepository @Inject constructor(
 
     suspend fun updateParkingNote(p: ParkingEntity, note: String?) = db.parkingDao().upsert(p.copy(note = note, updatedAt = now()))
     suspend fun deleteParking(id: String) = db.parkingDao().markDeleted(id, now())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val documents: Flow<List<DocumentEntity>> = settingsRepository.settings.map { it.garageId }.filter { it.isNotBlank() }
+        .distinctUntilChanged().flatMapLatest { db.documentDao().observe(it) }
+
+    suspend fun saveDocument(d: DocumentEntity) = db.documentDao().upsert(d.copy(id = d.id.ifBlank { newId() }, garageId = garage(), updatedAt = now()))
+    suspend fun deleteDocument(id: String) = db.documentDao().markDeleted(id, now())
 
     suspend fun saveTrip(t: TripEntity) = db.tripDao().upsert(t.copy(id = t.id.ifBlank { newId() }, garageId = garage(), updatedAt = now()))
     suspend fun deleteTrip(id: String) = db.tripDao().markDeleted(id, now())
@@ -198,6 +206,7 @@ class GarageRepository @Inject constructor(
         db.odometerDao().markAllDeleted(g, t)
         db.tripDao().markAllDeleted(g, t)
         db.parkingDao().markAllDeleted(g, t)
+        db.documentDao().markAllDeleted(g, t)
         db.maintenanceDao().observeIntervals(g).first().forEach {
             db.maintenanceDao().upsertInterval(it.copy(intervalKm = null, intervalMonths = null, updatedAt = t))
         }
@@ -219,6 +228,7 @@ class GarageRepository @Inject constructor(
             db.maintenanceDao().observeIntervals(old).first().forEach { db.maintenanceDao().upsertInterval(it.copy(garageId = newGarage, updatedAt = t)) }
             db.tripDao().upsertAll(db.tripDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
             db.parkingDao().upsertAll(db.parkingDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
+            db.documentDao().upsertAll(db.documentDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
         }
     }
 

@@ -97,6 +97,9 @@ fun MiPassatNavHost() {
                 }
                 // Pantallas sin pestaña propia, a las que se llega desde Inicio.
                 composable("viajes") { com.mipassat.app.feature.trip.TripScreen(onBack = { nav.popBackStack() }) }
+                composable("gasolineras") { com.mipassat.app.feature.stations.StationsScreen(onBack = { nav.popBackStack() }) }
+                composable("obd") { com.mipassat.app.feature.obd.ObdScreen(onBack = { nav.popBackStack() }) }
+                composable("guantera") { com.mipassat.app.feature.glovebox.GloveboxScreen(onBack = { nav.popBackStack() }) }
                 composable(
                     Tab.MAINTENANCE.route + "?zona={zona}&tipo={tipo}",
                     arguments = listOf(

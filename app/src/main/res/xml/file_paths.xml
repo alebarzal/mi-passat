@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Carpetas que FileProvider puede compartir: el APK descargado para el instalador de Android. -->
+<!--
+  Carpetas que FileProvider puede compartir: el APK descargado para el instalador de Android,
+  y los documentos de la guantera (para abrirlos con el visor y para la cámara al fotografiarlos).
+-->
 <paths>
     <cache-path name="updates" path="updates/" />
+    <files-path name="guantera" path="guantera/" />
 </paths>

@@ -24,6 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.LocalGasStation
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -132,14 +137,19 @@ fun DashboardScreen(
                 val lvl = s.fuel?.levelNow
                 if (lvl != null && lvl < 0.25) {
                     Text(
-                        if (lvl < 0.12) "Queda poco combustible. Busca la gasolinera más barata cerca." else "Depósito por debajo de un cuarto.",
+                        if (lvl < 0.12) "Queda poco combustible." else "Depósito por debajo de un cuarto.",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (lvl < 0.12) Hud.Red else Hud.Amber,
                     )
+                    TextButton(onClick = { onOpenRoute("gasolineras") }, contentPadding = PaddingValues(0.dp)) {
+                        Text("Buscar la gasolinera más barata cerca", color = Hud.Amber)
+                    }
                 }
             }
 
             com.mipassat.app.feature.trip.ParkingSummaryCard(onOpen = { onOpenRoute("viajes") })
+
+            QuickActions(onOpenRoute)
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryCard("Kilometraje", Format.km(s.currentKm), "km", Modifier.weight(1f))
@@ -158,6 +168,27 @@ fun DashboardScreen(
                 )
             }
             NextMaintenanceCard(s, onClick = { onOpenMaintenance(null) })
+        }
+    }
+}
+
+/** Accesos a lo que no tiene pestaña propia. */
+@Composable
+private fun QuickActions(onOpenRoute: (String) -> Unit) {
+    val items = listOf(
+        Triple("gasolineras", "Gasolineras", Icons.Outlined.LocalGasStation),
+        Triple("guantera", "Guantera", Icons.Outlined.FolderOpen),
+        Triple("viajes", "Viajes", Icons.Outlined.Route),
+        Triple("obd", "OBD2", Icons.Outlined.Memory),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (route, label, icon) ->
+            GlassCard(Modifier.weight(1f), onClick = { onOpenRoute(route) }) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Icon(icon, null, tint = Hud.Cyan)
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = Hud.Text, maxLines = 1)
+                }
+            }
         }
     }
 }

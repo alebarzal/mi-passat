@@ -142,3 +142,22 @@ data class ParkingEntity(
     val updatedAt: Long,
     val deleted: Boolean = false,
 )
+
+/** Documento de la guantera digital (permiso de circulación, ficha técnica, seguro...). */
+@Serializable
+@Entity(tableName = "documents", indices = [Index("garageId")])
+data class DocumentEntity(
+    @PrimaryKey val id: String,
+    val garageId: String,
+    /** [com.mipassat.app.feature.glovebox.DocKind] */
+    val kind: String,
+    val title: String,
+    /** Archivo en filesDir/guantera (solo en el móvil y en la copia de seguridad). */
+    val fileName: String?,
+    val mime: String?,
+    /** Caducidad (epochDay), si tiene. */
+    val expiresOn: Long? = null,
+    val notes: String? = null,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)

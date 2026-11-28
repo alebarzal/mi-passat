@@ -46,6 +46,9 @@ data class CarSettings(
     /** Bluetooth del coche (dirección MAC y nombre) para detectar viajes y aparcar solo. */
     val carBtAddress: String? = null,
     val carBtName: String? = null,
+    /** Adaptador OBD2 ELM327 emparejado. */
+    val obdAddress: String? = null,
+    val obdName: String? = null,
 )
 
 @Singleton
@@ -71,6 +74,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val lastSyncError = stringPreferencesKey("last_sync_error")
         val carBtAddress = stringPreferencesKey("car_bt_address")
         val carBtName = stringPreferencesKey("car_bt_name")
+        val obdAddress = stringPreferencesKey("obd_address")
+        val obdName = stringPreferencesKey("obd_name")
     }
 
     /**
@@ -102,6 +107,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             lastSyncError = p[Keys.lastSyncError],
             carBtAddress = p[Keys.carBtAddress],
             carBtName = p[Keys.carBtName],
+            obdAddress = p[Keys.obdAddress],
+            obdName = p[Keys.obdName],
         )
     }
 
@@ -153,6 +160,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         if (address == null) { it.remove(Keys.carBtAddress); it.remove(Keys.carBtName) }
         else { it[Keys.carBtAddress] = address; if (name != null) it[Keys.carBtName] = name }
     }
+    suspend fun setObdAdapter(address: String, name: String) = context.dataStore.edit { it[Keys.obdAddress] = address; it[Keys.obdName] = name }
     suspend fun setBankAlerts(on: Boolean) = context.dataStore.edit { it[Keys.bankAlerts] = on }
     suspend fun setLastBackupAt(ms: Long) = context.dataStore.edit { it[Keys.lastBackupAt] = ms }
 

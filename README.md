@@ -14,7 +14,7 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 | 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | **Hecha** |
 | 5 | Supabase: sincronización, código para compartir el garaje, JSON | **Hecha** (fotos de tickets aún solo en el móvil) |
 | 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |
-| 7 | Extras: widget, Bluetooth, aparcamiento y modo viaje (**hechos**); gasolineras, guantera, OBD2 | En curso |
+| 7 | Extras: widget, Bluetooth, aparcamiento, modo viaje, gasolineras, guantera y OBD2 | **Hecha** |
 
 ## Importar facturas (PDF)
 
@@ -137,6 +137,12 @@ Para retocar el modelo aproximado: edita `tools/passat-model/generate.mjs` y mí
 3. En la app, *Ajustes > Sincronización y garaje compartido*: pega la URL del proyecto y la clave **anon** (*Project Settings > API*) y pulsa *Conectar*. También se pueden poner en `local.properties` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) al compilar.
 
 No hay cuentas: la app envía el identificador del garaje en la cabecera `x-garage-id` y las políticas RLS solo dejan acceder a ese garaje. `data/sync/SyncManager.kt` sube lo cambiado (upsert por id, gana el `updatedAt` más reciente, los borrados viajan como `deleted`) y baja lo cambiado según `server_at`, la hora del servidor que pone un trigger. Se sincroniza al abrir, cada 30 min y unos segundos después de cada cambio. Para compartir el coche, la otra persona pega el **código del garaje** en *Unirme a un garaje* y sus datos se suman a los tuyos. Las fotos de tickets todavía no se suben (quedan en el móvil y en la copia de seguridad).
+
+## Gasolineras, guantera y OBD2
+
+- **Gasolineras** (`data/prices/FuelPrices.kt`): precios oficiales del Ministerio (datos abiertos, cada media hora) de las 3 provincias más cercanas, con una hora de caché. Ordena por precio o distancia y calcula el ahorro de llenar el depósito.
+- **Guantera** (`feature/glovebox`): fotos o PDF de los papeles con su caducidad. Los archivos se guardan en el móvil y en la copia de seguridad; la ficha (nombre, tipo, caducidad) también se sincroniza.
+- **OBD2** (`data/obd`): adaptador ELM327 por Bluetooth clásico. Datos en vivo (rpm, velocidad, temperaturas, carga, batería, depósito), códigos de avería del motor guardados y pendientes con explicación de los habituales en un TDI, borrado de códigos, y si el coche lo da, km por PID A6. `ObdParser` se prueba en `ObdParserTest`.
 
 ## Pagos del banco
 

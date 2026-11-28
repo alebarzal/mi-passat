@@ -17,11 +17,13 @@ import androidx.room.RoomDatabase
         MaintenanceIntervalEntity::class,
         TripEntity::class,
         ParkingEntity::class,
+        DocumentEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     // 1 -> 2: tablas nuevas de viajes y aparcamiento (no cambia nada de lo que había).
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 2 -> 3: guantera digital.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun refuelDao(): RefuelDao
@@ -30,4 +32,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun odometerDao(): OdometerDao
     abstract fun tripDao(): TripDao
     abstract fun parkingDao(): ParkingDao
+    abstract fun documentDao(): DocumentDao
 }

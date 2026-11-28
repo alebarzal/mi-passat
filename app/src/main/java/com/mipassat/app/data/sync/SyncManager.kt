@@ -7,6 +7,7 @@ import com.mipassat.app.data.local.MaintenanceEntity
 import com.mipassat.app.data.local.MaintenanceIntervalEntity
 import com.mipassat.app.data.local.OdometerEntity
 import com.mipassat.app.data.local.ParkingEntity
+import com.mipassat.app.data.local.DocumentEntity
 import com.mipassat.app.data.local.TripEntity
 import com.mipassat.app.data.local.RefuelEntity
 import com.mipassat.app.data.settings.SettingsRepository
@@ -111,6 +112,7 @@ class SyncManager @Inject constructor(
         up("odometer", db.odometerDao().changedSince(g, since), OdometerEntity.serializer(), { it.updatedAt })
         up("trips", db.tripDao().changedSince(g, since), TripEntity.serializer(), { it.updatedAt })
         up("parking", db.parkingDao().changedSince(g, since), ParkingEntity.serializer(), { it.updatedAt })
+        up("documents", db.documentDao().changedSince(g, since), DocumentEntity.serializer(), { it.updatedAt })
         up("maintenance_intervals", db.maintenanceDao().intervalsChangedSince(g, since), MaintenanceIntervalEntity.serializer(),
             { it.updatedAt }, conflict = "garage_id,type")
         // Hasta lo subido, sin pasar de ahora (un reloj adelantado no debe saltarse cambios futuros).
@@ -143,6 +145,10 @@ class SyncManager @Inject constructor(
         pullTable(api, g, "parking", ParkingEntity.serializer()) { rows ->
             val local = db.parkingDao().changedSince(g, -1).associate { it.id to it.updatedAt }
             db.parkingDao().upsertAll(rows.filter { (local[it.id] ?: Long.MIN_VALUE) < it.updatedAt })
+        }
+        pullTable(api, g, "documents", DocumentEntity.serializer()) { rows ->
+            val local = db.documentDao().changedSince(g, -1).associate { it.id to it.updatedAt }
+            db.documentDao().upsertAll(rows.filter { (local[it.id] ?: Long.MIN_VALUE) < it.updatedAt })
         }
         pullTable(api, g, "maintenance_intervals", MaintenanceIntervalEntity.serializer()) { rows ->
             val local = db.maintenanceDao().observeIntervals(g).first().associate { it.type to it.updatedAt }
