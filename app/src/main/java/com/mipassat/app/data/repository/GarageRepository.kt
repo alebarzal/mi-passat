@@ -7,6 +7,8 @@ import com.mipassat.app.data.local.ExpenseEntity
 import com.mipassat.app.data.local.MaintenanceEntity
 import com.mipassat.app.data.local.MaintenanceIntervalEntity
 import com.mipassat.app.data.local.OdometerEntity
+import com.mipassat.app.data.local.ParkingEntity
+import com.mipassat.app.data.local.TripEntity
 import com.mipassat.app.data.local.RefuelEntity
 import com.mipassat.app.data.settings.CarSettings
 import com.mipassat.app.data.settings.SettingsRepository
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.roundToInt
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,6 +71,34 @@ class GarageRepository @Inject constructor(
         }
 
     val currentKm: Flow<Int?> = data.map { it.currentKm }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val trips: Flow<List<TripEntity>> = settingsRepository.settings.map { it.garageId }.filter { it.isNotBlank() }
+        .distinctUntilChanged().flatMapLatest { db.tripDao().observe(it) }
+
+    /** Último aparcamiento guardado, o null. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val parking: Flow<ParkingEntity?> = settingsRepository.settings.map { it.garageId }.filter { it.isNotBlank() }
+        .distinctUntilChanged().flatMapLatest { g -> db.parkingDao().observe(g).map { it.firstOrNull() } }
+
+    suspend fun saveParking(lat: Double, lng: Double, accuracy: Double?, source: String, note: String? = null, at: Long = now()): String {
+        val id = newId()
+        db.parkingDao().upsert(ParkingEntity(id, garage(), at, lat, lng, accuracy, note, source, now()))
+        return id
+    }
+
+    suspend fun updateParkingNote(p: ParkingEntity, note: String?) = db.parkingDao().upsert(p.copy(note = note, updatedAt = now()))
+    suspend fun deleteParking(id: String) = db.parkingDao().markDeleted(id, now())
+
+    suspend fun saveTrip(t: TripEntity) = db.tripDao().upsert(t.copy(id = t.id.ifBlank { newId() }, garageId = garage(), updatedAt = now()))
+    suspend fun deleteTrip(id: String) = db.tripDao().markDeleted(id, now())
+    suspend fun openBluetoothTrip(): TripEntity? = db.tripDao().openBluetoothTrip(garage())
+
+    /** Suma km al cuentakilómetros (al terminar un viaje medido con GPS). Sin km de partida no hace nada. */
+    suspend fun addKm(km: Double, source: String = "TRIP") {
+        val current = data.first().currentKm ?: return
+        db.odometerDao().upsert(OdometerEntity(newId(), garage(), LocalDate.now().toEpochDay(), current + km.roundToInt(), source, now()))
+    }
 
     private suspend fun garage() = settingsRepository.ensureGarageId()
     private fun now() = System.currentTimeMillis()
@@ -165,6 +196,8 @@ class GarageRepository @Inject constructor(
         db.refuelDao().markAllDeleted(g, t)
         db.expenseDao().markAllDeleted(g, t)
         db.odometerDao().markAllDeleted(g, t)
+        db.tripDao().markAllDeleted(g, t)
+        db.parkingDao().markAllDeleted(g, t)
         db.maintenanceDao().observeIntervals(g).first().forEach {
             db.maintenanceDao().upsertInterval(it.copy(intervalKm = null, intervalMonths = null, updatedAt = t))
         }
@@ -184,6 +217,8 @@ class GarageRepository @Inject constructor(
             db.expenseDao().upsertAll(db.expenseDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
             db.odometerDao().upsertAll(db.odometerDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
             db.maintenanceDao().observeIntervals(old).first().forEach { db.maintenanceDao().upsertInterval(it.copy(garageId = newGarage, updatedAt = t)) }
+            db.tripDao().upsertAll(db.tripDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
+            db.parkingDao().upsertAll(db.parkingDao().changedSince(old, -1).filter { !it.deleted }.map { it.copy(garageId = newGarage, updatedAt = t) })
         }
     }
 

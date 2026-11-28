@@ -71,6 +71,8 @@ fun DashboardScreen(
     onOpenMaintenance: (CarZone?) -> Unit,
     onOpenFuel: () -> Unit,
     onOpenType: (MaintenanceType) -> Unit = { onOpenMaintenance(it.zone) },
+    /** Pantallas sin pestaña: "viajes", "gasolineras", "guantera", "obd". */
+    onOpenRoute: (String) -> Unit = {},
     vm: DashboardViewModel = hiltViewModel(),
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -136,6 +138,8 @@ fun DashboardScreen(
                     )
                 }
             }
+
+            com.mipassat.app.feature.trip.ParkingSummaryCard(onOpen = { onOpenRoute("viajes") })
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SummaryCard("Kilometraje", Format.km(s.currentKm), "km", Modifier.weight(1f))

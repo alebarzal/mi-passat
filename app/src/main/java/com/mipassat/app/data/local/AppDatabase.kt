@@ -1,5 +1,6 @@
 package com.mipassat.app.data.local
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 
@@ -14,13 +15,19 @@ import androidx.room.RoomDatabase
         ExpenseEntity::class,
         OdometerEntity::class,
         MaintenanceIntervalEntity::class,
+        TripEntity::class,
+        ParkingEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // 1 -> 2: tablas nuevas de viajes y aparcamiento (no cambia nada de lo que había).
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun refuelDao(): RefuelDao
     abstract fun maintenanceDao(): MaintenanceDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun odometerDao(): OdometerDao
+    abstract fun tripDao(): TripDao
+    abstract fun parkingDao(): ParkingDao
 }

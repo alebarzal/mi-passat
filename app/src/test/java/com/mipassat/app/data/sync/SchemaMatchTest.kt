@@ -4,6 +4,8 @@ import com.mipassat.app.data.local.ExpenseEntity
 import com.mipassat.app.data.local.MaintenanceEntity
 import com.mipassat.app.data.local.MaintenanceIntervalEntity
 import com.mipassat.app.data.local.OdometerEntity
+import com.mipassat.app.data.local.ParkingEntity
+import com.mipassat.app.data.local.TripEntity
 import com.mipassat.app.data.local.RefuelEntity
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -37,6 +39,8 @@ class SchemaMatchTest {
         check("maintenance", MaintenanceEntity.serializer(), MaintenanceEntity("a", "g", "ACEITE", 1, null, null, null, null, updatedAt = 1))
         check("expenses", ExpenseEntity.serializer(), ExpenseEntity("a", "g", "PARKING", 1, 1.0, null, null, updatedAt = 1))
         check("odometer", OdometerEntity.serializer(), OdometerEntity("a", "g", 1, 1, updatedAt = 1))
+        check("trips", TripEntity.serializer(), TripEntity("a", "g", 1, null, null, updatedAt = 1))
+        check("parking", ParkingEntity.serializer(), ParkingEntity("a", "g", 1, 0.0, 0.0, updatedAt = 1))
         check("maintenance_intervals", MaintenanceIntervalEntity.serializer(), MaintenanceIntervalEntity("g", "ACEITE", null, null, 1))
     }
 }

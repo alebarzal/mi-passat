@@ -38,6 +38,8 @@ data class Backup(
     val intervals: List<MaintenanceIntervalEntity>,
     val expenses: List<ExpenseEntity>,
     val odometer: List<OdometerEntity>,
+    val trips: List<com.mipassat.app.data.local.TripEntity> = emptyList(),
+    val parking: List<com.mipassat.app.data.local.ParkingEntity> = emptyList(),
     /** Fotos de tickets: nombre de archivo -> contenido en Base64. */
     val tickets: Map<String, String> = emptyMap(),
 ) {
@@ -82,6 +84,8 @@ class BackupManager @Inject constructor(
             intervals = db.maintenanceDao().observeIntervals(g).first(),
             expenses = db.expenseDao().changedSince(g, -1),
             odometer = db.odometerDao().changedSince(g, -1),
+            trips = db.tripDao().changedSince(g, -1),
+            parking = db.parkingDao().changedSince(g, -1),
             tickets = ticketsDir.listFiles().orEmpty().filter { it.isFile }
                 .associate { it.name to Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) },
         )
@@ -120,6 +124,8 @@ class BackupManager @Inject constructor(
             b.intervals.forEach { db.maintenanceDao().upsertInterval(it.copy(garageId = g, updatedAt = now)) }
             db.expenseDao().upsertAll(b.expenses.map { it.copy(garageId = g, updatedAt = now) })
             b.odometer.forEach { db.odometerDao().upsert(it.copy(garageId = g, updatedAt = now)) }
+            db.tripDao().upsertAll(b.trips.map { it.copy(garageId = g, updatedAt = now) })
+            db.parkingDao().upsertAll(b.parking.map { it.copy(garageId = g, updatedAt = now) })
         }
         settings.setPlate(b.settings.plate)
         runCatching { FuelType.valueOf(b.settings.fuelType) }.getOrNull()?.let { settings.setFuelType(it) }

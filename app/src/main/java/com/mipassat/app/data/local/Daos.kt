@@ -100,3 +100,46 @@ interface OdometerDao {
     @Query("DELETE FROM odometer WHERE garageId = :garageId")
     suspend fun deleteAll(garageId: String)
 }
+
+@Dao
+interface TripDao {
+    @Query("SELECT * FROM trips WHERE garageId = :garageId AND deleted = 0 ORDER BY startedAt DESC")
+    fun observe(garageId: String): Flow<List<TripEntity>>
+
+    @Upsert suspend fun upsert(item: TripEntity)
+    @Upsert suspend fun upsertAll(items: List<TripEntity>)
+
+    @Query("SELECT * FROM trips WHERE id = :id")
+    suspend fun byId(id: String): TripEntity?
+
+    /** Viaje por Bluetooth aún abierto (el coche sigue conectado). */
+    @Query("SELECT * FROM trips WHERE garageId = :garageId AND deleted = 0 AND endedAt IS NULL AND source = 'BLUETOOTH' ORDER BY startedAt DESC LIMIT 1")
+    suspend fun openBluetoothTrip(garageId: String): TripEntity?
+
+    @Query("UPDATE trips SET deleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun markDeleted(id: String, now: Long)
+
+    @Query("UPDATE trips SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
+    @Query("SELECT * FROM trips WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<TripEntity>
+}
+
+@Dao
+interface ParkingDao {
+    @Query("SELECT * FROM parking WHERE garageId = :garageId AND deleted = 0 ORDER BY parkedAt DESC")
+    fun observe(garageId: String): Flow<List<ParkingEntity>>
+
+    @Upsert suspend fun upsert(item: ParkingEntity)
+    @Upsert suspend fun upsertAll(items: List<ParkingEntity>)
+
+    @Query("UPDATE parking SET deleted = 1, updatedAt = :now WHERE id = :id")
+    suspend fun markDeleted(id: String, now: Long)
+
+    @Query("UPDATE parking SET deleted = 1, updatedAt = :now WHERE garageId = :garageId AND deleted = 0")
+    suspend fun markAllDeleted(garageId: String, now: Long)
+
+    @Query("SELECT * FROM parking WHERE garageId = :garageId AND updatedAt > :since")
+    suspend fun changedSince(garageId: String, since: Long): List<ParkingEntity>
+}

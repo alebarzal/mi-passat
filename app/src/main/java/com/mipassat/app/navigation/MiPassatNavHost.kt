@@ -92,8 +92,11 @@ fun MiPassatNavHost() {
                         onOpenFuel = { go(Tab.FUEL.route) },
                         // Una pieza del vano motor: Taller con su zona y la ficha de ese tipo abierta.
                         onOpenType = { t -> go(Tab.MAINTENANCE.route + "?zona=${t.zone.name}&tipo=${t.name}") },
+                        onOpenRoute = { nav.navigate(it) },
                     )
                 }
+                // Pantallas sin pestaña propia, a las que se llega desde Inicio.
+                composable("viajes") { com.mipassat.app.feature.trip.TripScreen(onBack = { nav.popBackStack() }) }
                 composable(
                     Tab.MAINTENANCE.route + "?zona={zona}&tipo={tipo}",
                     arguments = listOf(

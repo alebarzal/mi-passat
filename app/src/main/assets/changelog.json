@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.11.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Modo viaje: mide con el GPS los km, el tiempo y el gasóleo gastado; al terminar suma los km al cuentakilómetros",
+      "Dónde está el coche: se guarda al terminar un viaje, al apagar el coche (Bluetooth) o a mano, con nota y botón «Cómo llegar»",
+      "Bluetooth del coche: elige el del Passat y los viajes y el aparcamiento se apuntan solos, sin abrir la app",
+      "Nueva tarjeta en Inicio con el aparcamiento o el viaje en curso, y pantalla de viajes con el historial"
+    ]
+  },
+  {
     "version": "0.10.0",
     "date": "28 nov 2026",
     "changes": [

@@ -14,7 +14,7 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 | 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | **Hecha** |
 | 5 | Supabase: sincronización, código para compartir el garaje, JSON | **Hecha** (fotos de tickets aún solo en el móvil) |
 | 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |
-| 7 | Extras: widget (**hecho**), Bluetooth, aparcamiento, gasolineras, guantera, OBD2, modo viaje | En curso |
+| 7 | Extras: widget, Bluetooth, aparcamiento y modo viaje (**hechos**); gasolineras, guantera, OBD2 | En curso |
 
 ## Importar facturas (PDF)
 

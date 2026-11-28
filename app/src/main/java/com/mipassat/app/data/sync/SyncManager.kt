@@ -6,6 +6,8 @@ import com.mipassat.app.data.local.ExpenseEntity
 import com.mipassat.app.data.local.MaintenanceEntity
 import com.mipassat.app.data.local.MaintenanceIntervalEntity
 import com.mipassat.app.data.local.OdometerEntity
+import com.mipassat.app.data.local.ParkingEntity
+import com.mipassat.app.data.local.TripEntity
 import com.mipassat.app.data.local.RefuelEntity
 import com.mipassat.app.data.settings.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +109,8 @@ class SyncManager @Inject constructor(
         up("maintenance", db.maintenanceDao().changedSince(g, since), MaintenanceEntity.serializer(), { it.updatedAt })
         up("expenses", db.expenseDao().changedSince(g, since), ExpenseEntity.serializer(), { it.updatedAt })
         up("odometer", db.odometerDao().changedSince(g, since), OdometerEntity.serializer(), { it.updatedAt })
+        up("trips", db.tripDao().changedSince(g, since), TripEntity.serializer(), { it.updatedAt })
+        up("parking", db.parkingDao().changedSince(g, since), ParkingEntity.serializer(), { it.updatedAt })
         up("maintenance_intervals", db.maintenanceDao().intervalsChangedSince(g, since), MaintenanceIntervalEntity.serializer(),
             { it.updatedAt }, conflict = "garage_id,type")
         // Hasta lo subido, sin pasar de ahora (un reloj adelantado no debe saltarse cambios futuros).
@@ -131,6 +135,14 @@ class SyncManager @Inject constructor(
         pullTable(api, g, "odometer", OdometerEntity.serializer()) { rows ->
             val local = db.odometerDao().changedSince(g, -1).associate { it.id to it.updatedAt }
             db.odometerDao().upsertAll(rows.filter { (local[it.id] ?: Long.MIN_VALUE) < it.updatedAt })
+        }
+        pullTable(api, g, "trips", TripEntity.serializer()) { rows ->
+            val local = db.tripDao().changedSince(g, -1).associate { it.id to it.updatedAt }
+            db.tripDao().upsertAll(rows.filter { (local[it.id] ?: Long.MIN_VALUE) < it.updatedAt })
+        }
+        pullTable(api, g, "parking", ParkingEntity.serializer()) { rows ->
+            val local = db.parkingDao().changedSince(g, -1).associate { it.id to it.updatedAt }
+            db.parkingDao().upsertAll(rows.filter { (local[it.id] ?: Long.MIN_VALUE) < it.updatedAt })
         }
         pullTable(api, g, "maintenance_intervals", MaintenanceIntervalEntity.serializer()) { rows ->
             val local = db.maintenanceDao().observeIntervals(g).first().associate { it.type to it.updatedAt }

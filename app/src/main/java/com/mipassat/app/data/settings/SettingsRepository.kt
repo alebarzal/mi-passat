@@ -43,6 +43,9 @@ data class CarSettings(
     val supabaseKey: String = "",
     val lastSyncAt: Long? = null,
     val lastSyncError: String? = null,
+    /** Bluetooth del coche (dirección MAC y nombre) para detectar viajes y aparcar solo. */
+    val carBtAddress: String? = null,
+    val carBtName: String? = null,
 )
 
 @Singleton
@@ -66,6 +69,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val supabaseKey = stringPreferencesKey("supabase_key")
         val lastSyncAt = longPreferencesKey("last_sync_at")
         val lastSyncError = stringPreferencesKey("last_sync_error")
+        val carBtAddress = stringPreferencesKey("car_bt_address")
+        val carBtName = stringPreferencesKey("car_bt_name")
     }
 
     /**
@@ -95,6 +100,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             supabaseKey = p[Keys.supabaseKey] ?: com.mipassat.app.BuildConfig.SUPABASE_ANON_KEY,
             lastSyncAt = p[Keys.lastSyncAt],
             lastSyncError = p[Keys.lastSyncError],
+            carBtAddress = p[Keys.carBtAddress],
+            carBtName = p[Keys.carBtName],
         )
     }
 
@@ -141,6 +148,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setSyncMark(name: String, value: Long) = context.dataStore.edit { it[longPreferencesKey("sync_$name")] = value }
     suspend fun clearSyncMarks() = context.dataStore.edit { p ->
         p.asMap().keys.filter { it.name.startsWith("sync_") }.forEach { p.remove(it) }
+    }
+    suspend fun setCarBluetooth(address: String?, name: String?) = context.dataStore.edit {
+        if (address == null) { it.remove(Keys.carBtAddress); it.remove(Keys.carBtName) }
+        else { it[Keys.carBtAddress] = address; if (name != null) it[Keys.carBtName] = name }
     }
     suspend fun setBankAlerts(on: Boolean) = context.dataStore.edit { it[Keys.bankAlerts] = on }
     suspend fun setLastBackupAt(ms: Long) = context.dataStore.edit { it[Keys.lastBackupAt] = ms }

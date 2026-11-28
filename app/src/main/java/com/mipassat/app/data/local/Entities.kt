@@ -97,3 +97,48 @@ data class MaintenanceIntervalEntity(
     val intervalMonths: Int?,
     val updatedAt: Long,
 )
+
+/**
+ * Viaje: con el modo viaje (GPS, distancia medida) o detectado por el Bluetooth del coche (solo
+ * horas y lugares de salida y llegada).
+ */
+@Serializable
+@Entity(tableName = "trips", indices = [Index("garageId"), Index("startedAt")])
+data class TripEntity(
+    @PrimaryKey val id: String,
+    val garageId: String,
+    /** Epoch ms. */
+    val startedAt: Long,
+    val endedAt: Long?,
+    /** Km medidos con GPS (modo viaje); null si no se midió. */
+    val distanceKm: Double?,
+    val startLat: Double? = null,
+    val startLng: Double? = null,
+    val endLat: Double? = null,
+    val endLng: Double? = null,
+    /** GPS (modo viaje) o BLUETOOTH. */
+    val source: String = "GPS",
+    val notes: String? = null,
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
+
+/** Dónde se dejó el coche aparcado (al desconectar el Bluetooth, al terminar un viaje o a mano). */
+@Serializable
+@Entity(tableName = "parking", indices = [Index("garageId"), Index("parkedAt")])
+data class ParkingEntity(
+    @PrimaryKey val id: String,
+    val garageId: String,
+    /** Epoch ms. */
+    val parkedAt: Long,
+    val lat: Double,
+    val lng: Double,
+    /** Precisión del GPS en metros. */
+    val accuracyM: Double? = null,
+    /** Planta, plaza, calle... */
+    val note: String? = null,
+    /** MANUAL, BLUETOOTH o TRIP. */
+    val source: String = "MANUAL",
+    val updatedAt: Long,
+    val deleted: Boolean = false,
+)
