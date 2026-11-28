@@ -116,6 +116,8 @@ Con otro modelo:
 
 Los demás archivos `*_custom.*` están en `.gitignore`: los modelos comprados suelen tener licencia personal y no deben subirse al repositorio público.
 
+Easter egg: en el maletero hay un peluche de [Mudkip](https://sketchfab.com/3d-models/mudkip-c42ac43343da4bb78bde122675228c83) de nguyenlouis32 (CC BY 4.0, crédito en Ajustes). El original está en `tools/passat-model/assets/mudkip.glb`; `easter-egg.mjs` lo deja estático, lo escala a 30 cm y lo sienta en el suelo del maletero (`import.mjs` lo llama; también se puede aplicar solo con `node tools/passat-model/easter-egg.mjs`).
+
 El vano motor (motor, depósitos, batería, filtros, distribución y correa) está en `tools/passat-model/engine-bay.mjs`: `import.mjs` lo añade al importar, y `node tools/passat-model/engine-bay.mjs` lo rehace sobre el modelo ya importado (comprueba que nada roce el capó cerrado). Sus puntos `bay_*` del JSON son las piezas que se tocan con el capó abierto (`feature/dashboard/car3d/EngineBay.kt`). Para verlo: `preview.html?m=custom&open=1&p=4.3,2.9,1&t=1.65,0.7,0`.
 
 Para retocar el modelo aproximado: edita `tools/passat-model/generate.mjs` y míralo en el navegador con `node tools/passat-model/serve.mjs`, abriendo `http://localhost:5178/tools/passat-model/preview.html` (`?v=side`, `?v=rear34`, `?v=top`).

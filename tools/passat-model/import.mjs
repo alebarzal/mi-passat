@@ -20,6 +20,7 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { writeFileSync, statSync } from 'node:fs';
 import { addEngineBay, BAY_HOTSPOTS } from './engine-bay.mjs';
+import { addPlush } from './easter-egg.mjs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -523,6 +524,9 @@ addEngineBay(doc, acc);
 // Maletero: suelo enmoquetado y respaldo de los asientos traseros.
 addBox('suelo_maletero', [-2.25, 0.42, -0.6], [-1.5, 0.5, 0.6], carpetMat);
 addBox('fondo_maletero', [-1.58, 0.5, -0.6], [-1.5, 0.95, 0.6], carpetMat);
+
+// Easter egg: peluche de Mudkip sentado en el maletero (ver easter-egg.mjs).
+await addPlush(doc, acc, io);
 
 await doc.transform(weld(), prune());
 

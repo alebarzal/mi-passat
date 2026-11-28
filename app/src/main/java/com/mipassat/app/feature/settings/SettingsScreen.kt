@@ -205,6 +205,11 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                     "con licencia CC BY 4.0. Adaptado: color, escala y optimización para la app.",
                 color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,
             )
+            Text(
+                "Modelo 3D \"Mudkip\" de nguyenlouis32, publicado en Sketchfab con licencia CC BY 4.0. " +
+                    "Adaptado: pose fija, escala y acabado de peluche. Pokémon es una marca de Nintendo, Game Freak y Creatures.",
+                color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         Text("Versión ${BuildConfig.VERSION_NAME}", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
