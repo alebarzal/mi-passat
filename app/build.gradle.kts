@@ -57,6 +57,11 @@ android {
     androidResources {
         noCompress += listOf("glb", "filamat", "ktx")
     }
+    // Las librerías nativas (Filament) van comprimidas en el APK: ocupa bastante menos al descargar
+    // la actualización; Android las descomprime al instalar.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
 }
 
 kotlin {
