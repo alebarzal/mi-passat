@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.8",
+    "date": "28 nov 2026",
+    "changes": [
+      "Iluminación más realista: estudio con cajas de luz suaves, líneas de reflejo en los costados y luz cálida con relleno frío",
+      "Sombras suaves del propio coche (retrovisores, pasos de rueda, bajos)",
+      "Tono de color más natural y un destello leve en los brillos"
+    ]
+  },
+  {
     "version": "0.2.7",
     "date": "28 nov 2026",
     "changes": [

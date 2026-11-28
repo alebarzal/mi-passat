@@ -51,7 +51,9 @@ import androidx.compose.ui.unit.sp
 import com.mipassat.app.core.theme.Hud
 import com.mipassat.app.domain.CarZone
 import com.mipassat.app.domain.Status
+import com.google.android.filament.ColorGrading
 import com.google.android.filament.Skybox
+import com.google.android.filament.ToneMapper
 import com.google.android.filament.View
 import io.github.sceneview.Scene
 import io.github.sceneview.environment.Environment
@@ -121,16 +123,30 @@ fun CarViewer(
             ?: environmentLoader.createEnvironment().let { Environment(it.indirectLight, black, it.sphericalHarmonics) }
     }
     // Luz principal más suave: el estudio ya ilumina; esta solo marca volumen desde arriba-delante.
+    // Proyecta sombras suaves del propio coche (retrovisores en las puertas, pasos de rueda, bajos).
     val mainLight = rememberMainLightNode(engine) {
-        intensity = 38_000f
-        lightDirection = Direction(-0.45f, -1f, -0.3f)
+        intensity = 42_000f
+        color = io.github.sceneview.math.Color(1f, 0.95f, 0.88f, 1f)   // algo cálida, como la luz principal del estudio
+        lightDirection = Direction(-0.55f, -1f, 0.45f)
+        isShadowCaster = true
     }
-    // Bordes suaves (MSAA + FXAA) y oclusión ambiental: quita el aspecto "de juguete".
+    // Bordes suaves (MSAA + FXAA), oclusión ambiental, sombras blandas, tono de color natural
+    // (AgX, como en fotografía) y un destello leve en los brillos más fuertes.
     val view = rememberView(engine).also { v ->
         remember(v) {
             v.antiAliasing = View.AntiAliasing.FXAA
             v.multiSampleAntiAliasingOptions = v.multiSampleAntiAliasingOptions.apply { enabled = true; sampleCount = 4 }
-            v.ambientOcclusionOptions = v.ambientOcclusionOptions.apply { enabled = true; intensity = 0.8f; radius = 0.25f }
+            v.ambientOcclusionOptions = v.ambientOcclusionOptions.apply {
+                enabled = true; intensity = 1.0f; radius = 0.3f; quality = View.QualityLevel.MEDIUM
+            }
+            v.setShadowType(View.ShadowType.DPCF)
+            v.softShadowOptions = v.softShadowOptions.apply { penumbraScale = 1.6f }
+            v.bloomOptions = v.bloomOptions.apply { enabled = true; strength = 0.06f; threshold = true; levels = 6 }
+            v.colorGrading = ColorGrading.Builder()
+                .toneMapper(ToneMapper.Agx())
+                .contrast(1.06f)
+                .saturation(1.04f)
+                .build(engine)
             true
         }
     }
@@ -145,8 +161,11 @@ fun CarViewer(
                 // Un modelo comprado se escala a la longitud real del Passat y se apoya en el suelo.
                 scaleToUnits = if (isCustom) hud.file.bounds.length else null,
                 centerOrigin = if (isCustom) Position(0f, -1f, 0f) else null,
-            ).apply { if (isCustom) rotation = io.github.sceneview.math.Rotation(y = CUSTOM_MODEL_ROTATION_Y) }
-                .also { car[0] = it }
+            ).apply {
+                if (isCustom) rotation = io.github.sceneview.math.Rotation(y = CUSTOM_MODEL_ROTATION_Y)
+                isShadowCaster = true
+                isShadowReceiver = true
+            }.also { car[0] = it }
         )
     }
 
@@ -411,7 +430,7 @@ private const val HOOD_ANGLE = 52f
 private const val TRUNK_ANGLE = -62f
 private const val DOOR_ANGLE = -60f
 /** Intensidad de la luz del estudio (IBL). */
-private const val IBL_INTENSITY = 26_000f
+private const val IBL_INTENSITY = 30_000f
 
 /** Si el modelo comprado mira hacia otro eje, gíralo aquí (grados alrededor de Y). Ver README. */
 const val CUSTOM_MODEL_ROTATION_Y = 0f
