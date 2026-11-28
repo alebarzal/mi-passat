@@ -26,8 +26,8 @@ android {
         targetSdk = 35
         // Al publicar una versión: sube los dos, añade la entrada en assets/changelog.json
         // y crea la release vX.Y.Z en GitHub con el APK (ver README).
-        versionCode = 26
-        versionName = "0.13.1"
+        versionCode = 27
+        versionName = "0.13.2"
 
         // Solo móviles de 64 bits (todos los actuales): el APK baja de ~57 MB a menos de la mitad,
         // porque las librerías nativas de Filament no se incluyen para 4 arquitecturas.

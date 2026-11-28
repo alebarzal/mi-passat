@@ -23,6 +23,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -111,6 +114,12 @@ fun CarViewer(
     onCardClick: (CarZone) -> Unit = {},
     /** Toque en la tarjeta de una pieza del vano: abre su ficha en el Taller. */
     onPartCard: (EnginePart) -> Unit = {},
+    /**
+     * Alto fijo de la escena 3D: el visor puede cambiar de alto (más alto con el capó abierto), pero
+     * la escena no, así Filament no redimensiona su superficie en cada fotograma (daba tirones). Lo
+     * que cambia es la parte que se ve, centrada.
+     */
+    sceneHeight: androidx.compose.ui.unit.Dp = 470.dp,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -286,9 +295,11 @@ fun CarViewer(
     val calloutLayout = remember { CalloutLayout() }
     val bayLayout = remember { BayLayout() }
 
-    Box(modifier.onSizeChanged { viewSize = it }) {
+    val sceneH = with(density) { sceneHeight.toPx() }
+    Box(modifier.clipToBounds().onSizeChanged { viewSize = it }, contentAlignment = androidx.compose.ui.Alignment.Center) {
         Scene(
-            modifier = Modifier.fillMaxSize(),
+            // Más alta que el visor en reposo: sobresale por arriba y por abajo, centrada y recortada.
+            modifier = Modifier.fillMaxWidth().requiredHeight(sceneHeight),
             engine = engine,
             modelLoader = modelLoader,
             environmentLoader = environmentLoader,
@@ -337,7 +348,7 @@ fun CarViewer(
                 cameraNode.position = Position(e[0], e[1], e[2])
                 cameraNode.lookAt(Position(orbit.target[0], orbit.target[1], orbit.target[2]))
                 if (viewSize.width > 0) {
-                    val tanV = kotlin.math.tan(Math.toRadians(H_FOV_DEG / 2)) * viewSize.height / viewSize.width
+                    val tanV = kotlin.math.tan(Math.toRadians(H_FOV_DEG / 2)) * sceneH / viewSize.width
                     cameraNode.setProjection(Math.toDegrees(2 * kotlin.math.atan(tanV)))
                 }
 
@@ -345,7 +356,7 @@ fun CarViewer(
                     val p = DoubleArray(16); val v = DoubleArray(16)
                     cameraNode.camera.getProjectionMatrix(p)
                     cameraNode.camera.getViewMatrix(v)
-                    projection = Projection(Projection.multiply(p, v), viewSize.width.toFloat(), viewSize.height.toFloat(), e)
+                    projection = Projection(Projection.multiply(p, v), viewSize.width.toFloat(), sceneH, e, (viewSize.height - sceneH) / 2f)
                 }
             },
         )

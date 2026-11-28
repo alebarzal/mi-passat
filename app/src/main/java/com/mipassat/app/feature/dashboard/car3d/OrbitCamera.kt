@@ -103,7 +103,14 @@ class OrbitCamera {
  * Instantánea de la matriz vista-proyección de Filament (column-major) y tamaño del visor.
  * El HUD la usa para convertir puntos 3D en píxeles.
  */
-class Projection(private val vp: DoubleArray, val width: Float, val height: Float, val eye: FloatArray) {
+class Projection(
+    private val vp: DoubleArray,
+    val width: Float,
+    val height: Float,
+    val eye: FloatArray,
+    /** Desplazamiento vertical de la escena respecto a lo que se ve (la escena es más alta y va centrada). */
+    private val offsetY: Float = 0f,
+) {
 
     /** Proyecta un punto del mundo a píxeles; null si está detrás de la cámara. */
     fun toScreen(x: Float, y: Float, z: Float): Offset? {
@@ -112,7 +119,7 @@ class Projection(private val vp: DoubleArray, val width: Float, val height: Floa
         val cw = vp[3] * x + vp[7] * y + vp[11] * z + vp[15]
         if (cw <= 1e-4) return null
         val nx = cx / cw; val ny = cy / cw
-        return Offset(((nx * 0.5 + 0.5) * width).toFloat(), ((1.0 - (ny * 0.5 + 0.5)) * height).toFloat())
+        return Offset(((nx * 0.5 + 0.5) * width).toFloat(), ((1.0 - (ny * 0.5 + 0.5)) * height).toFloat() + offsetY)
     }
 
     fun toScreen(p: FloatArray) = toScreen(p[0], p[1], p[2])

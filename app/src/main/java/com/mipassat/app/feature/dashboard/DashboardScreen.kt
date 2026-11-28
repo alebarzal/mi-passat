@@ -122,13 +122,9 @@ fun DashboardScreen(
                 }
             },
             onPartCard = { part -> vm.clearFocus(); onOpenType(part.type) },
-            // Con el capó abierto el visor crece para que quepan las tarjetas de las piezas.
-            modifier = Modifier.fillMaxWidth().height(
-                androidx.compose.animation.core.animateDpAsState(
-                    if (s.focused == Hotspot.HOOD) 470.dp else 380.dp,
-                    androidx.compose.animation.core.tween(600), label = "alto visor",
-                ).value,
-            ),
+            // Alto fijo (el de la escena 3D): si cambiara al abrir el capó, la superficie de Filament se
+            // redimensionaría en cada fotograma y la transición daría saltos.
+            modifier = Modifier.fillMaxWidth().height(470.dp),
         )
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

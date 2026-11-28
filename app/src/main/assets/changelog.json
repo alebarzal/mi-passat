@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.13.2",
+    "date": "28 nov 2026",
+    "changes": [
+      "La transición al capó vuelve a ser suave: el visor 3D ya no cambia de tamaño al abrirlo (era lo que provocaba el salto)",
+      "El visor tiene siempre el mismo alto, con algo más de aire alrededor del coche en Inicio"
+    ]
+  },
+  {
     "version": "0.13.1",
     "date": "28 nov 2026",
     "changes": [
