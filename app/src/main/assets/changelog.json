@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.13.1",
+    "date": "28 nov 2026",
+    "changes": [
+      "Al tocar una tarjeta del coche en 3D se abre el Taller con su ficha: aceite, los neumáticos cambiados por última vez o el documento que antes vence (ITV, seguro, impuesto); la del depósito abre Combustible",
+      "Con el capó abierto, tocar la tarjeta de una pieza abre su ficha en el Taller (tocar su punto la sigue resaltando)"
+    ]
+  },
+  {
     "version": "0.13.0",
     "date": "28 nov 2026",
     "changes": [

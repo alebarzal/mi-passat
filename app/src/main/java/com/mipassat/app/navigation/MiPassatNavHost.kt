@@ -51,6 +51,12 @@ fun MiPassatNavHost() {
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route?.substringBefore("?")
 
+    /** A una sección con algo concreto abierto (zona, ficha): sin restaurar lo que hubiera, que ignoraría los argumentos. */
+    fun goTo(route: String) = nav.navigate(route) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+    }
+
     fun go(route: String) = nav.navigate(route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -88,10 +94,10 @@ fun MiPassatNavHost() {
             ) {
                 composable(Tab.HOME.route) {
                     DashboardScreen(
-                        onOpenMaintenance = { zone -> go(Tab.MAINTENANCE.route + (zone?.let { "?zona=${it.name}" } ?: "")) },
+                        onOpenMaintenance = { zone -> goTo(Tab.MAINTENANCE.route + (zone?.let { "?zona=${it.name}" } ?: "")) },
                         onOpenFuel = { go(Tab.FUEL.route) },
                         // Una pieza del vano motor: Taller con su zona y la ficha de ese tipo abierta.
-                        onOpenType = { t -> go(Tab.MAINTENANCE.route + "?zona=${t.zone.name}&tipo=${t.name}") },
+                        onOpenType = { t -> goTo(Tab.MAINTENANCE.route + "?zona=${t.zone.name}&tipo=${t.name}") },
                         onOpenRoute = { nav.navigate(it) },
                     )
                 }

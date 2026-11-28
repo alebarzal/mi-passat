@@ -47,6 +47,10 @@ data class DashboardState(
     val engineBay: List<BayItem> = emptyList(),
     /** Pieza del vano elegida (en el 3D o en la lista), o null. */
     val selectedPart: EnginePart? = null,
+    /** Neumáticos de la tarjeta (los últimos cambiados) para abrir su ficha. */
+    val tireType: MaintenanceType? = null,
+    /** Documento que antes vence (ITV, seguro, impuesto) para la tarjeta de la matrícula. */
+    val nextDocumentType: MaintenanceType? = null,
 )
 
 /** Una pieza del vano motor con el estado de su mantenimiento. */
@@ -141,6 +145,8 @@ class DashboardViewModel @Inject constructor(
             focused = f,
             refuelSweep = s,
             engineBay = bay,
+            tireType = statuses.filter { it.type.zone == CarZone.TIRES && it.last != null }.maxByOrNull { it.last!!.date }?.type,
+            nextDocumentType = statuses.filter { it.type.zone == CarZone.DOCUMENTS && it.dueDate != null }.minByOrNull { it.dueDate!! }?.type,
             selectedPart = p.takeIf { f == Hotspot.HOOD },
             interior = statuses.filter { it.type == MaintenanceType.FILTRO_HABITACULO || it.type == MaintenanceType.REVISION }
                 .map { "${it.type.label}: ${remainingText(it).replaceFirstChar { c -> c.lowercase() }}" to it.status },

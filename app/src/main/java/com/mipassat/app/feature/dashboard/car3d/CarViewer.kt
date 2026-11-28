@@ -107,6 +107,10 @@ fun CarViewer(
     bayCards: Map<EnginePart, Callout> = emptyMap(),
     selectedPart: EnginePart? = null,
     onEnginePart: (EnginePart) -> Unit = {},
+    /** Toque en una tarjeta del coche: abre lo que resume (Taller, Combustible...). */
+    onCardClick: (CarZone) -> Unit = {},
+    /** Toque en la tarjeta de una pieza del vano: abre su ficha en el Taller. */
+    onPartCard: (EnginePart) -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -274,6 +278,10 @@ fun CarViewer(
     )
     val focusedState by rememberUpdatedState(focused)
     val onPart by rememberUpdatedState(onEnginePart)
+    val onCard by rememberUpdatedState(onCardClick)
+    val onPartCardState by rememberUpdatedState(onPartCard)
+    /** Tarjetas del coche que se ven del todo en el último fotograma (para saber cuál se toca). */
+    val cardRects = remember { mutableMapOf<CarZone, Rect>() }
     val textMeasurer = rememberTextMeasurer()
     val calloutLayout = remember { CalloutLayout() }
     val bayLayout = remember { BayLayout() }
@@ -363,14 +371,16 @@ fun CarViewer(
                         val touch = with(density) { 44.dp.toPx() }
                         // Con el capó abierto, primero las piezas del vano.
                         if (focusedState == Hotspot.HOOD && hoodOpen.value > BAY_VISIBLE_FROM) {
-                            // La tarjeta de una pieza también la elige.
-                            bayLayout.hit(tap)?.let { onPart(it); return@detectTapGestures }
+                            // La tarjeta de una pieza abre su ficha en el Taller; el punto la elige.
+                            bayLayout.hit(tap)?.let { onPartCardState(it); return@detectTapGestures }
                             val part = EnginePart.entries
                                 .mapNotNull { pt -> proj.toScreen(hud.position(pt))?.let { pt to (it - tap).getDistance() } }
                                 .filter { it.second < touch * 0.75f }
                                 .minByOrNull { it.second }?.first
                             if (part != null) { onPart(part); return@detectTapGestures }
                         }
+                        // Tarjetas del coche: llevan a su sección.
+                        cardRects.entries.firstOrNull { it.value.contains(tap) }?.let { onCard(it.key); return@detectTapGestures }
                         val hit = Hotspot.entries
                             .filterNot { it == Hotspot.HOOD && focusedState == Hotspot.HOOD }
                             .mapNotNull { h ->
@@ -466,6 +476,7 @@ fun CarViewer(
                 // Esquina de cada tarjeta: la combinación con líneas más cortas, sin cruces ni pasar por
                 // encima de otra tarjeta; solo se cambia si mejora claramente (si no, bailan al girar).
                 calloutLayout.assign(placed.map { it.first.zone to it.third }, size, this)
+                cardRects.clear()
                 placed.forEachIndexed { i, (c, h, a) ->
                     val visible = focused == null || focused.zone == c.zone
                     // Con el vano a la vista, las tarjetas se apartan para dejar sitio a las piezas.
@@ -474,6 +485,7 @@ fun CarViewer(
                     if (stagger <= 0f) return@forEachIndexed
                     val rect = calloutLayout.rectFor(c.zone, size, this) ?: return@forEachIndexed
                     drawCallout(textMeasurer, c, a, rect, calloutRoute(a, rect, size, this), stagger, (if (visible) 1f else 0.18f) * bayFade)
+                    if (visible && stagger >= 1f && bayFade > 0.5f) cardRects[c.zone] = rect
                 }
             }
         }

@@ -110,6 +110,18 @@ fun DashboardScreen(
             },
             selectedPart = s.selectedPart,
             onEnginePart = vm::selectPart,
+            // Tarjetas: cada una lleva al Taller (o a Combustible) con lo suyo abierto.
+            onCardClick = { zone ->
+                vm.clearFocus()
+                when (zone) {
+                    CarZone.ENGINE -> onOpenType(MaintenanceType.ACEITE)
+                    CarZone.FUEL -> onOpenFuel()
+                    CarZone.TIRES -> s.tireType?.let(onOpenType) ?: onOpenMaintenance(CarZone.TIRES)
+                    CarZone.DOCUMENTS -> s.nextDocumentType?.let(onOpenType) ?: onOpenMaintenance(CarZone.DOCUMENTS)
+                    else -> onOpenMaintenance(zone)
+                }
+            },
+            onPartCard = { part -> vm.clearFocus(); onOpenType(part.type) },
             // Con el capó abierto el visor crece para que quepan las tarjetas de las piezas.
             modifier = Modifier.fillMaxWidth().height(
                 androidx.compose.animation.core.animateDpAsState(
