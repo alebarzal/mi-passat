@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.2",
+    "date": "28 nov 2026",
+    "changes": [
+      "El coche 3D vuelve a su sitio: ya no sale desplazado hacia abajo ni demasiado grande",
+      "Primeros datos: se puede guardar el nivel del depósito sin poner los km (se añaden luego en Ajustes)",
+      "Cambio entre pestañas más rápido",
+      "APK más ligero (de 57 a 33 MB)"
+    ]
+  },
+  {
     "version": "0.2.1",
     "date": "28 nov 2026",
     "changes": [

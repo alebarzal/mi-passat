@@ -202,6 +202,7 @@ const plate = pick(p => Math.abs(p[2]) < 0.08 && Math.abs(p[1] - 0.98) < 0.05, p
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const hud = {
+  baked: true,   // la app lo carga tal cual, sin reescalar
   bounds: { length: r3(L), width: r3(bb.max[2] - bb.min[2]), height: r3(bb.max[1] - bb.min[1]) },
   lines: lines.map(l => l.map(p => p.map(r3))),
   hotspots: {

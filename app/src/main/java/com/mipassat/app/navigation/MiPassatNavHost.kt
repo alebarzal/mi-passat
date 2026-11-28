@@ -25,6 +25,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.mipassat.app.core.theme.Hud
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.mipassat.app.domain.CarZone
@@ -74,7 +77,14 @@ fun MiPassatNavHost() {
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
-            NavHost(nav, startDestination = Tab.HOME.route) {
+            // Fundido corto entre pestañas (el de serie dura 700 ms y se nota como retraso).
+            NavHost(
+                nav, startDestination = Tab.HOME.route,
+                enterTransition = { fadeIn(tween(120)) },
+                exitTransition = { fadeOut(tween(90)) },
+                popEnterTransition = { fadeIn(tween(120)) },
+                popExitTransition = { fadeOut(tween(90)) },
+            ) {
                 composable(Tab.HOME.route) {
                     DashboardScreen(
                         onOpenMaintenance = { zone -> go(Tab.MAINTENANCE.route + (zone?.let { "?zona=${it.name}" } ?: "")) },

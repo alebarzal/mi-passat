@@ -234,7 +234,7 @@ private fun FocusPanel(h: Hotspot, s: DashboardState, onClose: () -> Unit, onOpe
 }
 
 @Composable
-private fun SetupCard(onSave: (Int, Float) -> Unit) {
+private fun SetupCard(onSave: (Int?, Float) -> Unit) {
     var km by remember { mutableStateOf("") }
     var level by remember { mutableFloatStateOf(0.5f) }
     GlassCard(accent = Hud.Cyan) {
@@ -242,15 +242,14 @@ private fun SetupCard(onSave: (Int, Float) -> Unit) {
         Text("Indica los km que marca ahora el Passat y cuánto combustible tiene, aproximadamente.", style = MaterialTheme.typography.bodySmall, color = Hud.TextMuted)
         OutlinedTextField(
             value = km, onValueChange = { v -> km = v.filter { it.isDigit() }.take(7) },
-            label = { Text("Kilómetros actuales") }, singleLine = true,
+            label = { Text("Kilómetros actuales (opcional)") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
         )
         Text("Depósito: ${(level * 100).toInt()} %", style = MaterialTheme.typography.bodyMedium, color = Hud.Text)
         Slider(value = level, onValueChange = { level = it }, colors = SliderDefaults.colors(thumbColor = Hud.Amber, activeTrackColor = Hud.Amber))
         Button(
-            onClick = { km.toIntOrNull()?.let { onSave(it, level) } },
-            enabled = km.toIntOrNull() != null,
+            onClick = { onSave(km.toIntOrNull(), level) },
             colors = ButtonDefaults.buttonColors(containerColor = Hud.Cyan, contentColor = Hud.Background),
         ) { Text("Guardar") }
     }

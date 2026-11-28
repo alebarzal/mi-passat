@@ -62,8 +62,9 @@ class DashboardViewModel @Inject constructor(
     fun clearFocus() { focused.value = null }
 
     /** Datos iniciales: km actuales y nivel aproximado del depósito. */
-    fun saveSetup(km: Int, fuelLevel: Float) = viewModelScope.launch {
-        repo.setOdometer(km)
+    fun saveSetup(km: Int?, fuelLevel: Float) = viewModelScope.launch {
+        // Los km son opcionales: se pueden poner después en Ajustes.
+        km?.let { repo.setOdometer(it) }
         settings.setFuelAnchor(fuelLevel.toDouble(), LocalDate.now().toEpochDay())
     }
 

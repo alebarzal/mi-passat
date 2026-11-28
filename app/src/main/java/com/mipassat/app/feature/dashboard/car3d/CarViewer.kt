@@ -92,7 +92,8 @@ fun CarViewer(
     val context = LocalContext.current
     val density = LocalDensity.current
     val hud = remember { CarHudModel.load(context) }
-    val isCustom = remember { CarHudModel.modelPath(context) == CarHudModel.MODEL_CUSTOM }
+    // Solo se reescala y recentra un modelo propio que no venga ya preparado por import.mjs.
+    val isCustom = remember { CarHudModel.modelPath(context) == CarHudModel.MODEL_CUSTOM && !hud.file.baked }
 
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)

@@ -17,6 +17,11 @@ data class CarHudFile(
     val bounds: Bounds,
     val lines: List<List<List<Float>>>,
     val hotspots: Map<String, List<Float>>,
+    /**
+     * true si el modelo ya viene en las coordenadas de la app (lo genera tools/passat-model/import.mjs):
+     * se carga tal cual, sin reescalar ni recentrar (si no, SceneView lo desplaza y no casa con el HUD).
+     */
+    val baked: Boolean = false,
 ) {
     @Serializable
     data class Bounds(val length: Float, val width: Float, val height: Float)
