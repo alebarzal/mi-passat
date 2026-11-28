@@ -17,10 +17,12 @@ coroutines = "1.10.2"
 sceneview = "2.3.0"
 junit = "4.13.2"
 pdfbox = "2.0.27.0"
+glance = "1.1.1"
 
 [libraries]
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
-pdfbox-jvm = { module = "org.apache.pdfbox:pdfbox", version = "2.0.32" }
+glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+pdfbox-jvm ={ module = "org.apache.pdfbox:pdfbox", version = "2.0.32" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

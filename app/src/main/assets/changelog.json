@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.6.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Widget para la pantalla de inicio: depósito estimado con barra, litros, autonomía y km; en tamaño ancho, también el próximo mantenimiento",
+      "Se actualiza solo al cambiar datos y varias veces al día; al tocarlo abre la app"
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "28 nov 2026",
     "changes": [

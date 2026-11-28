@@ -42,6 +42,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Widget de la pantalla de inicio (Glance) -->
+        <receiver
+            android:name=".feature.widget.MiPassatWidgetReceiver"
+            android:exported="true"
+            android:label="Mi Passat">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mi_passat_widget_info" />
+        </receiver>
+
         <!-- Comparte el APK descargado con el instalador del sistema -->
         <provider
             android:name="androidx.core.content.FileProvider"

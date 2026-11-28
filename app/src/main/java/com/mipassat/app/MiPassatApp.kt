@@ -3,9 +3,18 @@ package com.mipassat.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.mipassat.app.data.repository.GarageRepository
+import com.mipassat.app.feature.widget.MiPassatWidget
 import com.mipassat.app.work.MaintenanceReminderWorker
 import com.mipassat.app.work.UpdateCheckWorker
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -16,14 +25,23 @@ import javax.inject.Inject
 class MiPassatApp : Application(), Configuration.Provider {
 
     @Inject lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var garage: GarageRepository
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         MaintenanceReminderWorker.ensureChannel(this)
         MaintenanceReminderWorker.schedule(this)
         UpdateCheckWorker.schedule(this)
+        // El widget se redibuja cada vez que cambia algún dato (repostaje, mantenimiento, km...).
+        scope.launch {
+            MiPassatWidget.refresh(this@MiPassatApp)
+            garage.data.drop(1).debounce(800).collect { MiPassatWidget.refresh(this@MiPassatApp) }
+        }
     }
 }

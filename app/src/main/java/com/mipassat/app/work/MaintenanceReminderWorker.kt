@@ -58,6 +58,8 @@ class MaintenanceReminderWorker @AssistedInject constructor(
             if (notify(st.type.ordinal, title, remainingText(st))) edit.putString(key, signature)
         }
         edit.apply()
+        // El depósito estimado baja cada día: de paso, se redibuja el widget.
+        com.mipassat.app.feature.widget.MiPassatWidget.refresh(applicationContext)
         return Result.success()
     }
 
