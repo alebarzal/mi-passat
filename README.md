@@ -16,6 +16,19 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 | 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |
 | 7 | Extras: widget, Bluetooth, aparcamiento, gasolineras, guantera, OBD2, modo viaje | Pendiente |
 
+## Importar facturas (PDF)
+
+Desde **Taller** o **Combustible** (botón *Importar factura PDF*) o con *Abrir con* / *Compartir* desde Gmail, Archivos o Drive. El PDF se lee en el móvil (PdfBox-Android), no se envía a ningún sitio. Se muestra una revisión antes de guardar:
+
+- **Taller**: taller, fecha, matrícula (avisa si no es la del coche), km si vienen, total y un registro por tipo de mantenimiento reconocido. Lo que no es un mantenimiento concreto (chequeos, controles...) se suma al registro principal, así el gasto cuadra con la factura. Detecta facturas ya importadas por su número.
+- **Gasolinera**: si es un ticket de combustible, propone un repostaje con litros, €/L y total.
+
+El reconocimiento está en `data/importer/InvoiceParser.kt` (etiquetas, líneas "código - descripción" con importes y palabras clave por tipo). Para otro taller con otro formato, añade su caso ahí y una prueba en `InvoiceParserTest`. Para probar con facturas reales sin subirlas al repositorio:
+
+```powershell
+$env:MIPASSAT_FACTURAS = "C:\ruta\facturas"; .\gradlew.bat :app:testDebugUnitTest --tests '*RealInvoiceTest*'
+```
+
 ## Actualizaciones
 
 La app comprueba las releases de GitHub de este repositorio (`GITHUB_REPO` en `local.properties`, por defecto `alebarzal/mi-passat`):

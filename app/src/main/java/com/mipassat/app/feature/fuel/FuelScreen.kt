@@ -124,6 +124,7 @@ fun FuelScreen(vm: FuelViewModel = hiltViewModel()) {
 private fun RefuelList(data: FuelUi, onEdit: (RefuelEntity) -> Unit, onDelete: (RefuelEntity) -> Unit) {
     var confirm by remember { mutableStateOf<RefuelEntity?>(null) }
     LazyColumn(contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { com.mipassat.app.feature.importer.ImportInvoiceButton() }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MiniStat("Consumo medio", Format.one(data.estimate.litersPer100Km), "L/100", Modifier.weight(1f))

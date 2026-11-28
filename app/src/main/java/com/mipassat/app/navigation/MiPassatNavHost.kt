@@ -103,6 +103,8 @@ fun MiPassatNavHost() {
             }
             // Aviso de versión nueva en GitHub y novedades tras actualizar.
             UpdateDialogs()
+            // Revisión de facturas en PDF (botón Importar, "Abrir con" o "Compartir").
+            com.mipassat.app.feature.importer.InvoiceImportHost()
         }
     }
 }

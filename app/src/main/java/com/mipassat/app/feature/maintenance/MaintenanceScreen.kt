@@ -69,6 +69,7 @@ import com.mipassat.app.domain.CarZone
 import com.mipassat.app.domain.MaintenanceStatus
 import com.mipassat.app.domain.MaintenanceType
 import com.mipassat.app.domain.Status
+import com.mipassat.app.feature.importer.ImportInvoiceButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -117,6 +118,8 @@ fun MaintenanceScreen(initialZone: CarZone? = null, vm: MaintenanceViewModel = h
                     "Passat B8 · ${Format.km(data?.currentKm)} km",
                     style = MaterialTheme.typography.bodyMedium, color = Hud.TextMuted,
                 )
+                Spacer(Modifier.height(8.dp))
+                ImportInvoiceButton()
             }
             if (data != null) {
                 item { Summary(data.statuses) }
