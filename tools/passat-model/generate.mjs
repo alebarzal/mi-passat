@@ -64,15 +64,18 @@ function spline(points) {
 // Perfiles de la carrocería (vista lateral y en planta)
 // =====================================================================================
 // Altura del borde superior: capó → base del parabrisas → cintura → maletero alto → trasera.
+// El maletero acaba en un pequeño labio de alerón; el capó cae suave hasta la parrilla.
 const topAt = spline([
-  [-HALF_L, 0.90], [-2.36, 0.985], [-2.28, 1.025], [-2.05, 1.045], [-1.65, 1.045], [-1.45, 1.03],
-  [-0.6, 1.005], [0.3, 0.985], [0.86, 0.965], [1.4, 0.925], [1.9, 0.875], [2.2, 0.835], [2.33, 0.805], [HALF_L, 0.765],
+  [-HALF_L, 0.86], [-2.37, 0.95], [-2.33, 1.01], [-2.27, 1.04], [-2.1, 1.045], [-1.65, 1.04], [-1.45, 1.025],
+  [-0.6, 1.0], [0.3, 0.978], [0.86, 0.955], [1.4, 0.915], [1.9, 0.862], [2.15, 0.83], [2.28, 0.8], [2.35, 0.77], [HALF_L, 0.72],
 ]);
-// Medio ancho en planta: frontal y trasera casi rectos, esquinas redondeadas.
+// Medio ancho en planta: morro y trasera muy redondeados vistos desde arriba (como el B8 real).
 const widthAt = spline([
-  [-HALF_L, 0.79], [-2.35, 0.845], [-2.25, 0.88], [-2.0, 0.902], [-1.3, 0.913], [0, 0.916],
-  [1.3, 0.912], [2.0, 0.897], [2.25, 0.875], [2.34, 0.845], [HALF_L, 0.775],
+  [-HALF_L, 0.66], [-2.37, 0.755], [-2.33, 0.805], [-2.25, 0.85], [-2.1, 0.875], [-1.8, 0.903], [-1.3, 0.913], [0, 0.916],
+  [1.3, 0.912], [1.8, 0.9], [2.05, 0.872], [2.2, 0.83], [2.3, 0.77], [2.35, 0.7], [HALF_L, 0.58],
 ]);
+// Abombado central del capó (las dos nervaduras del B8) y ligera curvatura del techo del maletero.
+const crownAt = x => x > 0.9 ? 0.028 * clamp((x - 0.9) / 0.4, 0, 1) * clamp((HALF_L - x) / 0.25, 0, 1) : x < -1.6 ? 0.012 : 0.0;
 // Altura del bajo (libre al suelo y paragolpes), con los pasos de rueda.
 const sillAt = spline([[-HALF_L, 0.34], [-2.3, 0.27], [-2.0, 0.205], [-1.7, 0.18], [1.9, 0.18], [2.15, 0.2], [2.3, 0.22], [HALF_L, 0.25]]);
 function bottomAt(x) {
@@ -96,8 +99,8 @@ const roofAt = spline([
   [0.0, 1.445], [0.25, 1.38], [0.55, 1.22], [GH_FRONT, 0.98],
 ]);
 const beltAt = x => topAt(x) - 0.006;
-const ghBeltHalf = x => widthAt(x) * 0.9;
-const RAIL_HALF = 0.635;
+const ghBeltHalf = x => widthAt(x) * 0.885;
+const RAIL_HALF = 0.595;
 
 // =====================================================================================
 // Mallas
@@ -173,16 +176,21 @@ const M = {
 // Carrocería
 // =====================================================================================
 // Sección: dos polilíneas que cruzan de un lado al otro (bajo y sobre la línea de hombro).
-function bodySection(x, endShrink = 0) {
-  const y0 = bottomAt(x) + endShrink * 0.03, yt = topAt(x) - endShrink * 0.025, yc = creaseAt(x);
-  const w = widthAt(x) * (1 - endShrink * 0.06);
+// `round` (0..1) redondea los extremos: el borde superior cae y el inferior sube, como un paragolpes.
+function bodySection(x, round = 0) {
+  const y0 = bottomAt(x) + round * 0.06, yt = topAt(x) - round * (x > 0 ? 0.045 : 0.022), yc = Math.min(creaseAt(x), yt - 0.05);
+  const w = widthAt(x), h = yt - yc, c = crownAt(x);
   const lowerR = [
-    [x, y0, 0], [x, y0, w * 0.9], [x, y0 + 0.025, w * 0.965], [x, y0 + 0.07, w * 0.99],
-    [x, lerp(y0, yc, 0.55), w * 1.0], [x, yc - 0.012, w * 0.997], [x, yc, w * 0.994],
+    [x, y0, 0], [x, y0, w * 0.8], [x, y0 + 0.012, w * 0.9], [x, y0 + 0.04, w * 0.955], [x, y0 + 0.09, w * 0.985],
+    // Nervadura baja de las puertas: un rehundido suave que capta la luz y rompe el lateral.
+    [x, lerp(y0, yc, 0.3), w * 0.994], [x, lerp(y0, yc, 0.42), w * 0.978], [x, lerp(y0, yc, 0.5), w * 0.99],
+    [x, lerp(y0, yc, 0.72), w * 1.0], [x, yc - 0.012, w * 0.997], [x, yc, w * 0.994],
   ];
+  // Sobre la línea de hombro: aleta que se redondea suave hacia el capó / maletero, con abombado central.
   const upperR = [
-    [x, yc, w * 0.994], [x, lerp(yc, yt, 0.45), w * 0.972], [x, yt - 0.03, w * 0.94],
-    [x, yt - 0.008, w * 0.905], [x, yt, w * 0.86], [x, yt + 0.008, w * 0.5], [x, yt + 0.012, 0],
+    [x, yc, w * 0.994], [x, yc + 0.3 * h, w * 0.978], [x, yc + 0.6 * h, w * 0.952], [x, yc + 0.82 * h, w * 0.918],
+    [x, yt - 0.012, w * 0.872], [x, yt - 0.003, w * 0.81], [x, yt + 0.004 + c * 0.25, w * 0.7],
+    [x, yt + 0.01 + c * 0.75, w * 0.45], [x, yt + 0.012 + c, w * 0.2], [x, yt + 0.013 + c, 0],
   ];
   const mirror = pts => pts.map(p => [p[0], p[1], -p[2]]);
   const lower = [...lowerR].reverse().concat(mirror(lowerR).slice(1));     // lado derecho -> izquierdo por abajo
@@ -193,11 +201,13 @@ function bodySection(x, endShrink = 0) {
 const body = new Mesh('carroceria', M.paint);
 {
   const xs = [];
-  for (let i = 0; i <= 300; i++) xs.push(lerp(-HALF_L, HALF_L, i / 300));
+  for (let i = 0; i <= 380; i++) xs.push(lerp(-HALF_L, HALF_L, i / 380));
+  const ROUND = 0.16;   // radio del redondeo de morro y trasera en vista lateral
   const lowers = [], uppers = [];
   for (const x of xs) {
-    const e = Math.max(0, 1 - Math.min(x + HALF_L, HALF_L - x) / 0.06); // 0 dentro, 1 en el extremo (redondeo)
-    const s = bodySection(x, e * e);
+    const d = Math.min(x + HALF_L, HALF_L - x);
+    const t = clamp(1 - d / ROUND, 0, 1);
+    const s = bodySection(x, 1 - Math.sqrt(1 - t * t));
     lowers.push(s.lower); uppers.push(s.upper);
   }
   body.strip(lowers);
@@ -213,10 +223,11 @@ const greenhouse = new Mesh('habitaculo', M.paint);
     const x = lerp(GH_REAR, GH_FRONT, i / 120);
     const yb = beltAt(x) - 0.004, yr = Math.max(roofAt(x), yb + 0.004), h = yr - yb;
     const wb = ghBeltHalf(x), wr = Math.min(RAIL_HALF, wb);
-    const rail = yb + Math.max(0, h - 0.05);
+    const rail = yb + Math.max(0, h - 0.045);
+    // Laterales que caen hacia dentro y techo curvo.
     const right = [
-      [x, yb, wb], [x, yb + h * 0.35, lerp(wb, wr, 0.42)], [x, yb + h * 0.7, lerp(wb, wr, 0.8)],
-      [x, rail, wr], [x, yr - 0.015, wr * 0.82], [x, yr - 0.004, wr * 0.5], [x, yr, 0],
+      [x, yb, wb], [x, yb + h * 0.3, lerp(wb, wr, 0.4)], [x, yb + h * 0.62, lerp(wb, wr, 0.78)],
+      [x, rail, wr], [x, yr - 0.022, wr * 0.9], [x, yr - 0.01, wr * 0.7], [x, yr - 0.003, wr * 0.4], [x, yr, 0],
     ];
     rows.push(right.concat(right.slice(0, -1).reverse().map(p => [p[0], p[1], -p[2]])));
   }
@@ -417,22 +428,27 @@ const gaps = mk('juntas', M.gap);
 const amber = mk('intermitentes', M.amber);
 
 // Faro derecho visto de frente, (u,v) = (z, y); el izquierdo es su espejo.
-const hlR = [[0.415, 0.668], [0.62, 0.685], [0.79, 0.705], [0.835, 0.74], [0.82, 0.79], [0.6, 0.79], [0.415, 0.772]];
-for (const poly of [hlR, mirrorU(hlR)]) decal(headlight, FRONT, poly, { step: 0.006, off: 0.004 });
-const hlSide = [[2.36, 0.705], [2.36, 0.795], [2.2, 0.79], [2.13, 0.755], [2.2, 0.712]];
-decal(headlight, RIGHT, hlSide, { step: 0.006, off: 0.004 });
-decal(headlight, LEFT, hlSide, { step: 0.006, off: 0.004 });
+// Faro del B8: anguloso, con la punta interior bajando hacia la parrilla y el extremo exterior
+// envolviendo la esquina redondeada.
+const hlR = [[0.39, 0.705], [0.47, 0.672], [0.66, 0.676], [0.79, 0.695], [0.84, 0.725], [0.84, 0.77], [0.74, 0.79], [0.5, 0.79], [0.4, 0.775]];
+for (const poly of [hlR, mirrorU(hlR)]) decal(headlight, FRONT, poly, { step: 0.005, off: 0.004 });
 for (const s of [1, -1]) {
-  ribbon(drl, FRONT, [[0.44 * s, 0.678], [0.62 * s, 0.693], [0.78 * s, 0.712]], 0.007, 0.006, 0.006);
-  ribbon(chrome, FRONT, [[0.47 * s, 0.74], [0.77 * s, 0.752]], 0.004, 0.006, 0.006);
-  decal(chrome, FRONT, circle(0.7 * s, 0.745, 0.026, 24), { step: 0.004, off: 0.006 });
-  const ind = [[0.48, 0.76], [0.6, 0.765], [0.6, 0.776], [0.48, 0.771]].map(([u, v]) => [u * s, v]);
-  decal(amber, FRONT, s > 0 ? ind : ind.reverse(), { step: 0.004, off: 0.006 });
+  // LED diurno en forma de ceja a lo largo del borde inferior.
+  ribbon(drl, FRONT, [[0.42 * s, 0.7], [0.48 * s, 0.68], [0.66 * s, 0.684], [0.8 * s, 0.704]], 0.0065, 0.006, 0.005);
+  // Dos módulos del faro (lentes) y reflector cromado.
+  decal(chrome, FRONT, circle(0.56 * s, 0.735, 0.028, 28), { step: 0.004, off: 0.006 });
+  decal(chrome, FRONT, circle(0.71 * s, 0.738, 0.03, 28), { step: 0.004, off: 0.006 });
+  ribbon(chrome, FRONT, [[0.45 * s, 0.775], [0.78 * s, 0.778]], 0.004, 0.006, 0.006);
+  const ind = [[0.43, 0.712], [0.47, 0.696], [0.52, 0.697], [0.5, 0.71]].map(([u, v]) => [u * s, v]);
+  decal(amber, FRONT, s > 0 ? ind : ind.reverse(), { step: 0.003, off: 0.006 });
 }
-// Parrilla negra entre faros y 4 barras cromadas; la inferior sigue bajo los faros.
-decal(grille, FRONT, [[-0.405, 0.628], [0.405, 0.628], [0.41, 0.772], [-0.41, 0.772]], { step: 0.008, off: 0.003 });
-for (const y of [0.668, 0.697, 0.726]) ribbon(chrome, FRONT, [[-0.40, y], [0.40, y]], 0.0085, 0.006, 0.01);
-ribbon(chrome, FRONT, [[-0.80, 0.655], [-0.40, 0.642], [0.40, 0.642], [0.80, 0.655]], 0.009, 0.006, 0.01);
+// Parrilla negra entre faros y 4 barras cromadas: las dos de arriba entran en los faros
+// y la inferior sigue por debajo de ellos.
+decal(grille, FRONT, [[-0.40, 0.632], [0.40, 0.632], [0.405, 0.785], [-0.405, 0.785]], { step: 0.008, off: 0.003 });
+ribbon(chrome, FRONT, [[-0.47, 0.71], [-0.39, 0.738], [0.39, 0.738], [0.47, 0.71]], 0.0085, 0.0065, 0.008);
+ribbon(chrome, FRONT, [[-0.44, 0.69], [-0.39, 0.708], [0.39, 0.708], [0.44, 0.69]], 0.0085, 0.0065, 0.008);
+ribbon(chrome, FRONT, [[-0.39, 0.678], [0.39, 0.678]], 0.0085, 0.006, 0.01);
+ribbon(chrome, FRONT, [[-0.80, 0.665], [-0.40, 0.648], [0.40, 0.648], [0.80, 0.665]], 0.009, 0.006, 0.01);
 // Emblema VW.
 const RB = 0.062, CY = 0.7;
 decal(grille, FRONT, circle(0, CY, 0.066), { step: 0.004, off: 0.007 });
@@ -456,16 +472,15 @@ decal(matte, FRONT, [[-0.8, 0.185], [0.8, 0.185], [0.8, 0.215], [-0.8, 0.215]], 
 const tail = mk('pilotos', M.taillight);
 const tailDark = mk('pilotos_ahumados', M.taillightDark);
 const tailLed = mk('leds_pilotos', M.tailLed);
-const tlR = [[0.30, 0.905], [0.62, 0.9], [0.83, 0.91], [0.855, 0.95], [0.835, 0.99], [0.6, 0.995], [0.30, 0.975]];
-for (const poly of [tlR, mirrorU(tlR)]) decal(tail, REAR, poly, { step: 0.006, off: 0.004 });
+// Piloto en "L" tumbada: alto en la esquina, afilado hacia el portón.
+const tlR = [[0.3, 0.955], [0.42, 0.93], [0.6, 0.9], [0.8, 0.89], [0.87, 0.915], [0.875, 0.99], [0.62, 1.0], [0.42, 0.995], [0.3, 0.98]];
+for (const poly of [tlR, mirrorU(tlR)]) decal(tail, REAR, poly, { step: 0.005, off: 0.004 });
 for (const s of [1, -1]) {
-  const dark = [[0.31, 0.908], [0.82, 0.914], [0.83, 0.932], [0.31, 0.928]].map(([u, v]) => [u * s, v]);
+  const dark = [[0.6, 0.915], [0.8, 0.908], [0.86, 0.927], [0.86, 0.945], [0.6, 0.935]].map(([u, v]) => [u * s, v]);
   decal(tailDark, REAR, s > 0 ? dark : dark.reverse(), { step: 0.004, off: 0.0055 });
-  ribbon(tailLed, REAR, [[0.33 * s, 0.962], [0.6 * s, 0.97], [0.82 * s, 0.968]], 0.006, 0.006, 0.006);
+  // Firma LED: línea superior y la "L" de la esquina.
+  ribbon(tailLed, REAR, [[0.33 * s, 0.97], [0.6 * s, 0.98], [0.82 * s, 0.975], [0.84 * s, 0.95]], 0.006, 0.006, 0.005);
 }
-const tlSide = [[-2.385, 0.905], [-2.385, 0.995], [-2.22, 0.99], [-2.17, 0.95], [-2.22, 0.91]];
-decal(tail, RIGHT, tlSide, { step: 0.006, off: 0.004 });
-decal(tail, LEFT, tlSide, { step: 0.006, off: 0.004 });
 // Juntas del portón del maletero.
 for (const s of [1, -1]) ribbon(gaps, REAR, [[0.295 * s, 0.70], [0.295 * s, 1.03]], 0.004, 0.002, 0.01);
 ribbon(gaps, REAR, [[-0.295, 0.70], [0.295, 0.70]], 0.004, 0.002, 0.01);
