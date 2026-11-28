@@ -214,7 +214,8 @@ private fun FocusPanel(h: Hotspot, s: DashboardState, onClose: () -> Unit, onOpe
         CarZone.TIRES -> "Neumáticos" to "Ver historial de neumáticos"
         CarZone.ENGINE -> "Aceite y filtros" to "Ver aceite y filtros"
         CarZone.FUEL -> "Combustible" to "Abrir combustible"
-        CarZone.DOCUMENTS -> "Matrícula y kilómetros" to "Ver documentación"
+        CarZone.DOCUMENTS -> "Maletero · matrícula y kilómetros" to "Ver documentación"
+        CarZone.GENERAL -> "Interior" to "Ver revisión e interior"
         else -> "Mantenimiento" to "Ver mantenimiento"
     }
     GlassCard(accent = Hud.status(status).takeIf { status != Status.UNKNOWN } ?: Hud.Cyan) {
@@ -225,6 +226,15 @@ private fun FocusPanel(h: Hotspot, s: DashboardState, onClose: () -> Unit, onOpe
         callout?.let {
             Text(it.value, style = MaterialTheme.typography.bodyMedium, color = Hud.Text)
             Text(it.detail, style = MaterialTheme.typography.bodySmall, color = Hud.TextMuted)
+        }
+        if (h.zone == CarZone.GENERAL) {
+            s.interior.forEach { (text, st) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusDot(st)
+                    Spacer(Modifier.width(8.dp))
+                    Text(text, style = MaterialTheme.typography.bodySmall, color = Hud.Text)
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = Hud.Cyan, contentColor = Hud.Background)) { Text(action) }

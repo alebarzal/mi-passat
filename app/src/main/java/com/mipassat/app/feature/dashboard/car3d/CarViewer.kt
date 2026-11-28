@@ -57,7 +57,11 @@ import io.github.sceneview.Scene
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberMainLightNode
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import io.github.sceneview.rememberView
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraNode
@@ -131,6 +135,7 @@ fun CarViewer(
         }
     }
 
+    val car = remember { arrayOfNulls<ModelNode>(1) }
     val nodes = rememberNodes {
         add(ModelNode(modelInstance = modelLoader.createModelInstance(CarHudModel.FLOOR), autoAnimate = false))
         add(
@@ -141,7 +146,28 @@ fun CarViewer(
                 scaleToUnits = if (isCustom) hud.file.bounds.length else null,
                 centerOrigin = if (isCustom) Position(0f, -1f, 0f) else null,
             ).apply { if (isCustom) rotation = io.github.sceneview.math.Rotation(y = CUSTOM_MODEL_ROTATION_Y) }
+                .also { car[0] = it }
         )
+    }
+
+    // Piezas que se abren (nodos con el origen en la bisagra, ver import.mjs): capó al mirar el motor,
+    // maletero al mirar la trasera y puerta del conductor al mirar el interior.
+    val panels = remember { mutableMapOf<String, Node?>() }
+    fun panel(name: String): Node? = panels.getOrPut(name) {
+        val model = car[0] ?: return null
+        val entity = model.model.getFirstEntityByName(name)
+        if (entity == 0) null else model.nodes.firstOrNull { it.entity == entity }
+    }
+    val hoodOpen = remember { Animatable(0f) }
+    val trunkOpen = remember { Animatable(0f) }
+    val doorOpen = remember { Animatable(0f) }
+    LaunchedEffect(focused) {
+        val spec = tween<Float>(1100, easing = FastOutSlowInEasing)
+        // Se abre cuando la cámara ya va llegando; se cierra en cuanto se suelta la zona.
+        if (focused != null) delay(350)
+        launch { hoodOpen.animateTo(if (focused == Hotspot.HOOD) 1f else 0f, spec) }
+        launch { trunkOpen.animateTo(if (focused == Hotspot.PLATE) 1f else 0f, spec) }
+        launch { doorOpen.animateTo(if (focused == Hotspot.INTERIOR) 1f else 0f, spec) }
     }
 
     val orbit = remember { OrbitCamera() }
@@ -223,6 +249,11 @@ fun CarViewer(
                     orbit.distance = lerp(a.distance, target.distance, f)
                     for (i in 0..2) orbit.target[i] = lerp(a.target[i], target.target[i], f)
                 }
+                // Capó, maletero y puerta: giran sobre su bisagra.
+                panel("capo")?.rotation = Rotation(z = HOOD_ANGLE * hoodOpen.value)
+                panel("maletero")?.rotation = Rotation(z = TRUNK_ANGLE * trunkOpen.value)
+                panel("puerta_conductor")?.rotation = Rotation(y = DOOR_ANGLE * doorOpen.value)
+
                 // Acercamiento suave durante la entrada.
                 val introDist = lerp(INTRO_DISTANCE, 0f, easeOut(intro.value))
                 orbit.clamp()
@@ -375,6 +406,10 @@ private val HOME_TARGET = floatArrayOf(0f, 0.62f, 0f)
 private const val INTRO_DISTANCE = 4.5f
 private const val AUTO_ROTATE = 0.16f   // rad/s
 private const val IDLE_MS = 3500L
+/** Apertura máxima de capó, maletero y puerta del conductor (grados). */
+private const val HOOD_ANGLE = 52f
+private const val TRUNK_ANGLE = -62f
+private const val DOOR_ANGLE = -60f
 /** Intensidad de la luz del estudio (IBL). */
 private const val IBL_INTENSITY = 26_000f
 

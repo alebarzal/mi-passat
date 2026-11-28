@@ -36,6 +36,8 @@ enum class Hotspot(val key: String, val zone: CarZone, val normal: FloatArray) {
     HOOD("hood", CarZone.ENGINE, floatArrayOf(0.5f, 0.85f, 0f)),
     FUEL("fuel", CarZone.FUEL, floatArrayOf(0f, 0.2f, 1f)),
     PLATE("plate", CarZone.DOCUMENTS, floatArrayOf(-1f, 0f, 0f)),
+    /** Ventanilla del conductor (izquierda): abre la puerta y enseña el interior. */
+    INTERIOR("interior", CarZone.GENERAL, floatArrayOf(0f, 0f, -1f)),
 }
 
 class CarHudModel(val file: CarHudFile) {

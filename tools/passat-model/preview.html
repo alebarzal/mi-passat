@@ -30,7 +30,13 @@ const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.6, 0); ctl
 scene.add(new THREE.GridHelper(12, 24, 0x1f5f8f, 0x15202b));
 // ?m=custom carga el modelo importado (import.mjs); ?hud=1 dibuja el wireframe y los puntos del HUD.
 const q = new URLSearchParams(location.search), suffix = q.get('m') === 'custom' ? '_custom' : '';
-if (q.get('car') !== '0') new GLTFLoader().load(`../../app/src/main/assets/models/passat_b8${suffix}.glb?t=${Date.now()}`, g => { scene.add(g.scene); window.loaded = true; });
+if (q.get('car') !== '0') new GLTFLoader().load(`../../app/src/main/assets/models/passat_b8${suffix}.glb?t=${Date.now()}`, g => {
+  // ?open=1 abre capó, maletero y puerta del conductor como en la app (?open=0.5 a medias).
+  const open = Number(q.get('open') ?? 0), deg = Math.PI / 180;
+  const set = (name, axis, angle) => { const o = g.scene.getObjectByName(name); if (o) o.rotation[axis] = angle * deg * open; };
+  set('capo', 'z', 52); set('maletero', 'z', -62); set('puerta_conductor', 'y', -60);
+  scene.add(g.scene); window.loaded = true;
+});
 if (q.get('hud')) fetch(`../../app/src/main/assets/models/passat_hud${suffix}.json`).then(r => r.json()).then(h => {
   const mat = new THREE.LineBasicMaterial({ color: 0x38e1ff });
   for (const l of h.lines) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(l.map(p => new THREE.Vector3(...p))), mat));

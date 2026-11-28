@@ -16,6 +16,7 @@ import com.mipassat.app.domain.MaintenanceType
 import com.mipassat.app.domain.Status
 import com.mipassat.app.feature.dashboard.car3d.Callout
 import com.mipassat.app.feature.dashboard.car3d.Hotspot
+import com.mipassat.app.feature.maintenance.remainingText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,6 +40,8 @@ data class DashboardState(
     val needsSetup: Boolean = false,
     val focused: Hotspot? = null,
     val refuelSweep: Int = 0,
+    /** Lo que se enseña al abrir la puerta del conductor: filtro de habitáculo y revisión general. */
+    val interior: List<Pair<String, Status>> = emptyList(),
 )
 
 @HiltViewModel
@@ -113,6 +116,8 @@ class DashboardViewModel @Inject constructor(
             needsSetup = km == null && fuel.levelNow == null,
             focused = f,
             refuelSweep = s,
+            interior = statuses.filter { it.type == MaintenanceType.FILTRO_HABITACULO || it.type == MaintenanceType.REVISION }
+                .map { "${it.type.label}: ${remainingText(it).replaceFirstChar { c -> c.lowercase() }}" to it.status },
         )
     }
 

@@ -63,9 +63,13 @@ class OrbitCamera {
             Hotspot.WHEEL_FR -> Pose(0.70f, 0.12f, 4.6f, p)
             Hotspot.WHEEL_RL -> Pose(3.75f, 0.12f, 4.6f, p)
             Hotspot.WHEEL_RR -> Pose(5.75f, 0.12f, 4.6f, p)
-            Hotspot.HOOD -> Pose(1.15f, 0.55f, 4.8f, p)
+            // Desde delante y arriba para ver el vano motor con el capó abierto.
+            Hotspot.HOOD -> Pose(1.25f, 0.62f, 4.9f, floatArrayOf(1.65f, 0.75f, 0f))
             Hotspot.FUEL -> Pose(5.95f, 0.18f, 4.4f, p)
-            Hotspot.PLATE -> Pose(4.85f, 0.14f, 4.8f, p)
+            // Trasera algo elevada para ver dentro del maletero abierto.
+            Hotspot.PLATE -> Pose(4.75f, 0.42f, 5.2f, floatArrayOf(p[0] + 0.3f, p[1] + 0.15f, p[2]))
+            // Desde atrás a la izquierda, mirando hacia dentro por la puerta abierta.
+            Hotspot.INTERIOR -> Pose(3.6f, 0.24f, 4.4f, floatArrayOf(0.25f, 0.8f, -0.5f))
         }
     }
 }

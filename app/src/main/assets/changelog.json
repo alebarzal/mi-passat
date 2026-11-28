@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.2.5",
+    "date": "28 nov 2026",
+    "changes": [
+      "Al mirar el motor se abre el capó, con el vano motor (tapón de aceite, refrigerante y limpiaparabrisas)",
+      "Al mirar la trasera se abre el maletero",
+      "Nuevo punto en la ventanilla del conductor: se abre la puerta y muestra filtro de habitáculo y revisión general"
+    ]
+  },
+  {
     "version": "0.2.4",
     "date": "28 nov 2026",
     "changes": [

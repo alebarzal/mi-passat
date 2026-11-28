@@ -323,8 +323,192 @@ const hud = {
     hood: [hood[0], hood[1] + 0.01, hood[2]].map(r3),
     fuel: [fuel[0], fuel[1], fuel[2] + 0.01].map(r3),
     plate: [rearPlate[0] - 0.01, rearPlate[1], 0].map(r3),
+    // Ventanilla del conductor (lado izquierdo, -Z): abre la puerta y muestra el interior.
+    interior: [0.32, 1.0, -0.79],
   },
 };
+
+// --- 8. Piezas que se abren: capó, maletero y puerta del conductor ------------------------------------
+// La carrocería del modelo es una sola malla, así que se recorta por las líneas de cada panel
+// (planos) y cada panel pasa a un nodo propio con el origen en su bisagra. La app solo tiene que
+// girar ese nodo ("capo", "maletero", "puerta_conductor") para abrirlo.
+//
+// Región = intersección de semiespacios {n, d}: un punto p está dentro si n·p <= d.
+const plane = (n, d) => ({ n, d });
+const PANELS = [
+  {
+    name: 'capo', hinge: [1.27, 0.955, 0],
+    planes: [plane([-1, 0, 0], -1.25), plane([0, -1, 0], -0.715), plane([0.08, 0, 1], 0.78), plane([0.08, 0, -1], 0.78)],
+  },
+  {
+    name: 'maletero', hinge: [-1.9, 1.02, 0],
+    planes: [plane([1, 0, 0], -1.89), plane([0, -1, 0], -0.615), plane([0, 0, 1], 0.578), plane([0, 0, -1], 0.578)],
+  },
+  {
+    name: 'puerta_conductor', hinge: [0.99, 0.6, -0.87],
+    planes: [plane([-1, 0, 0], 0.175), plane([1, 0, 0], 0.985), plane([0, -1, 0], -0.265), plane([0, 1, 0], 1.32),
+      plane([0, 0, 1], -0.6), plane([0.615, 1, 0], 1.555)],
+  },
+];
+const dist = (pl, p) => pl.n[0] * p[0] + pl.n[1] * p[1] + pl.n[2] * p[2] - pl.d;
+const inside = (panel, p, tol = 0) => panel.planes.every(pl => dist(pl, p) <= tol);
+
+/** Lee un primitivo como triángulos de vértices {p, n, uv}. */
+function readTris(prim) {
+  const pos = prim.getAttribute('POSITION'), nor = prim.getAttribute('NORMAL'), uv = prim.getAttribute('TEXCOORD_0');
+  const idx = prim.getIndices(), count = idx ? idx.getCount() : pos.getCount();
+  const vert = i => ({ p: pos.getElement(i, []), n: nor ? nor.getElement(i, []) : [0, 1, 0], uv: uv ? uv.getElement(i, []) : [0, 0] });
+  const tris = [];
+  for (let t = 0; t < count; t += 3) tris.push([0, 1, 2].map(k => vert(idx ? idx.getScalar(t + k) : t + k)));
+  return { tris, hasUv: !!uv };
+}
+const mix = (a, b, t) => ({
+  p: a.p.map((v, i) => v + (b.p[i] - v) * t),
+  n: (() => { const n = a.n.map((v, i) => v + (b.n[i] - v) * t), l = Math.hypot(...n) || 1; return n.map(v => v / l); })(),
+  uv: a.uv.map((v, i) => v + (b.uv[i] - v) * t),
+});
+/** Corta un polígono con un plano: [parte dentro, parte fuera]. */
+function splitPoly(poly, pl) {
+  const ins = [], out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], da = dist(pl, a.p), db = dist(pl, b.p);
+    (da <= 0 ? ins : out).push(a);
+    if ((da <= 0) !== (db <= 0)) { const c = mix(a, b, da / (da - db)); ins.push(c); out.push(c); }
+  }
+  return [ins, out];
+}
+const fan = poly => poly.slice(2).map((_, i) => [poly[0], poly[i + 1], poly[i + 2]]);
+
+/** Primitivo nuevo (no indexado) a partir de triángulos, desplazado por -offset. */
+function buildPrim(tris, material, hasUv, offset = [0, 0, 0]) {
+  const P = [], N = [], U = [];
+  for (const t of tris) for (const v of t) { P.push(v.p[0] - offset[0], v.p[1] - offset[1], v.p[2] - offset[2]); N.push(...v.n); U.push(...v.uv); }
+  const prim = doc.createPrimitive().setMaterial(material)
+    .setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N)));
+  if (hasUv) prim.setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array(U)));
+  return prim;
+}
+
+/** Piezas sueltas (componentes conexas por posición) de una lista de triángulos. */
+function components(tris) {
+  const key = p => p.map(x => Math.round(x * 2000)).join(',');
+  const parent = tris.map((_, i) => i), owner = new Map();
+  const find = a => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  tris.forEach((t, i) => t.forEach(v => {
+    const k = key(v.p);
+    if (owner.has(k)) { const a = find(i), b = find(owner.get(k)); if (a !== b) parent[a] = b; } else owner.set(k, i);
+  }));
+  const groups = new Map();
+  tris.forEach((t, i) => { const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)).push(t); });
+  return [...groups.values()];
+}
+
+const panelTris = PANELS.map(() => new Map());   // material -> {tris, hasUv}
+const SKIP = /^(FL|FR|RL|RR)_|sombra|matricula_delantera/;
+for (const node of root.listScenes()[0].listChildren()) {
+  const mesh = node.getMesh();
+  if (!mesh || SKIP.test(node.getName())) continue;
+  for (const prim of [...mesh.listPrimitives()]) {
+    const mat = prim.getMaterial(), { tris, hasUv } = readTris(prim);
+    const stay = [], moved = PANELS.map(() => []);
+    if (mat?.getName() === 'pintura_gris_oscuro') {
+      // Chapa: corte exacto por los planos de cada panel.
+      for (const t of tris) {
+        let rest = [t];
+        PANELS.forEach((panel, k) => {
+          const next = [];
+          for (const tri of rest) {
+            let poly = tri, outs = [];
+            for (const pl of panel.planes) { const [i, o] = splitPoly(poly, pl); if (o.length >= 3) outs.push(o); poly = i; if (poly.length < 3) break; }
+            if (poly.length >= 3) moved[k].push(...fan(poly));
+            for (const o of outs) next.push(...fan(o));
+          }
+          rest = next;
+        });
+        stay.push(...rest);
+      }
+    } else {
+      // Resto (cristales, cromados, guarnecidos, retrovisor, matrícula...): la pieza entera va con el
+      // panel si al menos el 75 % de sus vértices cae dentro.
+      for (const comp of components(tris)) {
+        const vs = comp.flat();
+        const k = PANELS.findIndex(panel => vs.filter(v => inside(panel, v.p, 0.02)).length >= 0.75 * vs.length);
+        (k >= 0 ? moved[k] : stay).push(...comp);
+      }
+    }
+    if (moved.every(m => m.length === 0)) continue;
+    moved.forEach((m, k) => {
+      if (!m.length) return;
+      const entry = panelTris[k].get(mat) ?? panelTris[k].set(mat, { tris: [], hasUv }).get(mat);
+      entry.tris.push(...m);
+    });
+    mesh.removePrimitive(prim);
+    if (stay.length) mesh.addPrimitive(buildPrim(stay, mat, hasUv));
+    prim.dispose();
+  }
+}
+PANELS.forEach((panel, k) => {
+  const mesh = doc.createMesh(panel.name);
+  for (const [mat, { tris, hasUv }] of panelTris[k]) mesh.addPrimitive(buildPrim(tris, mat, hasUv, panel.hinge));
+  root.listScenes()[0].addChild(doc.createNode(panel.name).setTranslation(panel.hinge).setMesh(mesh));
+  console.log(`Panel ${panel.name}: ${[...panelTris[k].values()].reduce((a, e) => a + e.tris.length, 0)} triángulos`);
+});
+// Por dentro los paneles y la carrocería también se ven al abrir: chapa a dos caras.
+root.listMaterials().find(m => m.getName() === 'pintura_gris_oscuro')?.setDoubleSided(true);
+
+// Vano motor y maletero: al abrir no debe verse el suelo a través del coche.
+const makeMat = (name, color, metallic, roughness) =>
+  doc.createMaterial(name).setBaseColorFactor([...color, 1]).setMetallicFactor(metallic).setRoughnessFactor(roughness);
+const bayMat = makeMat('vano', [0.012, 0.012, 0.013], 0, 0.9);
+const engineMat = makeMat('motor', [0.06, 0.062, 0.066], 0.5, 0.45);
+const engineCoverMat = makeMat('tapa_motor', [0.02, 0.02, 0.022], 0.1, 0.55);
+const oilMat = makeMat('tapon_aceite', [0.85, 0.55, 0.03], 0, 0.4);
+const coolantMat = makeMat('deposito_refrigerante', [0.75, 0.74, 0.7], 0, 0.35);
+const pinkMat = makeMat('tapon_refrigerante', [0.8, 0.12, 0.45], 0, 0.4);
+const blueMat = makeMat('tapon_limpiaparabrisas', [0.08, 0.3, 0.85], 0, 0.4);
+const carpetMat = makeMat('moqueta_maletero', [0.018, 0.018, 0.02], 0, 1);
+
+/** Caja alineada con los ejes, de min a max. */
+function addBox(name, min, max, material) {
+  const [x0, y0, z0] = min, [x1, y1, z1] = max, P = [], N = [];
+  const face = (n, a, b, c, d) => { for (const v of [a, b, c, a, c, d]) { P.push(...v); N.push(...n); } };
+  face([1, 0, 0], [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
+  face([-1, 0, 0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
+  face([0, 1, 0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
+  face([0, -1, 0], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]);
+  face([0, 0, 1], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
+  face([0, 0, -1], [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
+  const prim = doc.createPrimitive().setMaterial(material)
+    .setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N)));
+  root.listScenes()[0].addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
+}
+/** Tapón: cilindro vertical (prisma de 16 lados) con base en (x, y, z). */
+function addCap(name, [x, y, z], r, h, material) {
+  const P = [], N = [], S = 16;
+  for (let i = 0; i < S; i++) {
+    const a0 = i / S * 2 * Math.PI, a1 = (i + 1) / S * 2 * Math.PI;
+    const p = (a, yy) => [x + Math.cos(a) * r, yy, z + Math.sin(a) * r];
+    const n = a => [Math.cos(a), 0, Math.sin(a)];
+    for (const [pp, nn] of [[p(a0, y), n(a0)], [p(a1, y + h), n(a1)], [p(a1, y), n(a1)], [p(a0, y), n(a0)], [p(a0, y + h), n(a0)], [p(a1, y + h), n(a1)]]) { P.push(...pp); N.push(...nn); }
+    for (const pp of [[x, y + h, z], p(a1, y + h), p(a0, y + h)]) { P.push(...pp); N.push(0, 1, 0); }
+  }
+  const prim = doc.createPrimitive().setMaterial(material)
+    .setAttribute('POSITION', acc('VEC3', new Float32Array(P))).setAttribute('NORMAL', acc('VEC3', new Float32Array(N)));
+  root.listScenes()[0].addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
+}
+// Motor (siempre por debajo del capó cerrado: el capó va de y≈0,95 atrás a y≈0,78 delante).
+addBox('vano_motor', [1.27, 0.34, -0.66], [2.16, 0.66, 0.66], bayMat);
+addBox('bloque_motor', [1.42, 0.62, -0.42], [1.92, 0.76, 0.32], engineMat);
+addBox('tapa_motor', [1.46, 0.76, -0.36], [1.86, 0.8, 0.26], engineCoverMat);
+addCap('tapon_aceite', [1.62, 0.8, -0.05], 0.03, 0.035, oilMat);
+addBox('deposito_refrigerante', [1.34, 0.64, 0.42], [1.5, 0.82, 0.58], coolantMat);
+addCap('tapon_refrigerante', [1.42, 0.82, 0.5], 0.032, 0.03, pinkMat);
+addCap('tapon_limpiaparabrisas', [1.98, 0.66, -0.56], 0.028, 0.06, blueMat);
+// Maletero: suelo enmoquetado y respaldo de los asientos traseros.
+addBox('suelo_maletero', [-2.25, 0.42, -0.6], [-1.5, 0.5, 0.6], carpetMat);
+addBox('fondo_maletero', [-1.58, 0.5, -0.6], [-1.5, 0.95, 0.6], carpetMat);
+
+await doc.transform(weld(), prune());
 
 doc.getRoot().getAsset().generator = 'mi-passat import.mjs';
 const glbPath = resolve(outDir, 'passat_b8_custom.glb');
