@@ -40,6 +40,7 @@ class MiPassatApp : Application(), Configuration.Provider {
         MaintenanceReminderWorker.schedule(this)
         UpdateCheckWorker.schedule(this)
         BackupWorker.schedule(this)
+        com.mipassat.app.data.bank.BankNotificationListener.ensureChannel(this)
         // El widget se redibuja cada vez que cambia algún dato (repostaje, mantenimiento, km...).
         scope.launch {
             MiPassatWidget.refresh(this@MiPassatApp)

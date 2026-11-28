@@ -11,7 +11,7 @@ Kotlin · Jetpack Compose · Material 3 · SceneView/Filament · Room · Hilt ·
 | 1 | Esqueleto, datos locales, modelo 3D, dashboard HUD, depósito animado | **Hecha** |
 | 2 | Mantenimiento: registros, intervalos, barras de progreso, notificaciones | **Hecha** |
 | 3 | Repostajes manuales y estadísticas | **Hecha** |
-| 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | Pendiente |
+| 4 | Captura de notificaciones del banco, pregunta de litros, importación de extractos | **Hecha** |
 | 5 | Supabase: sincronización, código para compartir el garaje, JSON | Pendiente |
 | 6 | Actualizaciones (releases de GitHub) y changelog | **Hecha** |
 | 7 | Extras: widget (**hecho**), Bluetooth, aparcamiento, gasolineras, guantera, OBD2, modo viaje | En curso |
@@ -134,6 +134,14 @@ Para retocar el modelo aproximado: edita `tools/passat-model/generate.mjs` y mí
 
 Abre `supabase/schema.sql` en *SQL Editor* de tu proyecto y ejecútalo. No hay cuentas: la app envía el identificador del garaje en la cabecera `x-garage-id` y las políticas RLS solo dejan acceder a ese garaje. La sincronización llega en la fase 5.
 
-## Añadir patrones de notificación
+## Pagos del banco
 
-Llega en la fase 4. Esta sección explicará dónde se definen las apps y palabras clave vigiladas y cómo probar el parser.
+Con el *Acceso a notificaciones* (Ajustes > Pagos del banco > Dar acceso), `data/bank/BankNotificationListener.kt` lee las notificaciones de cualquier app (bancos, Google Wallet...). Si `BankParser.parseNotification` reconoce un pago de gasolinera, guarda un repostaje con los litros pendientes y pregunta los litros con una notificación que se contesta sin abrir la app (*Litros (lleno)* o *Litros (parcial)*); parking y peajes se guardan como gasto. No se duplica si ya hay uno de ese día con el mismo importe.
+
+**Importar extracto** (Ajustes o Combustible) lee un CSV, TXT o PDF con texto y propone los movimientos del coche antes de guardarlos.
+
+Para añadir una cadena de gasolineras, un parking o un formato de banco: amplía las listas de `BankParser` (marcas, palabras de parking y peaje, lo que no es un pago) y añade un caso en `BankParserTest`.
+
+## Copia de seguridad
+
+Ajustes > Copia de seguridad exporta todo a un JSON (`data/backup/BackupManager.kt`: tablas, ajustes y fotos de tickets) y lo restaura. Con una carpeta elegida, `BackupWorker` hace una copia al día y guarda las 7 últimas.

@@ -55,6 +55,21 @@
                 android:resource="@xml/mi_passat_widget_info" />
         </receiver>
 
+        <!-- Pagos del coche en las notificaciones del banco (el usuario da el acceso en Ajustes de Android) -->
+        <service
+            android:name=".data.bank.BankNotificationListener"
+            android:exported="true"
+            android:label="Mi Passat: pagos del coche"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- Litros contestados desde la notificación -->
+        <receiver
+            android:name=".data.bank.LitersReplyReceiver"
+            android:exported="false" />
+
         <!-- Comparte el APK descargado con el instalador del sistema -->
         <provider
             android:name="androidx.core.content.FileProvider"

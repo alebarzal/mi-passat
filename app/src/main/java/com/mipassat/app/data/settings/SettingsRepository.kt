@@ -36,6 +36,8 @@ data class CarSettings(
     val backupFolder: String? = null,
     /** Última copia automática correcta (epoch ms). */
     val lastBackupAt: Long? = null,
+    /** Detectar pagos del coche en las notificaciones del banco (si Android da el permiso). */
+    val bankAlerts: Boolean = true,
 )
 
 @Singleton
@@ -54,6 +56,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val demoOffered = booleanPreferencesKey("demo_offered_v2")
         val backupFolder = stringPreferencesKey("backup_folder")
         val lastBackupAt = longPreferencesKey("last_backup_at")
+        val bankAlerts = booleanPreferencesKey("bank_alerts")
     }
 
     /**
@@ -78,6 +81,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             obdEnabled = p[Keys.obdEnabled] ?: false,
             backupFolder = p[Keys.backupFolder],
             lastBackupAt = p[Keys.lastBackupAt],
+            bankAlerts = p[Keys.bankAlerts] ?: true,
         )
     }
 
@@ -111,6 +115,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setLastSeenVersion(code: Long) = context.dataStore.edit { it[Keys.lastSeenVersion] = code }
     suspend fun setObdEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.obdEnabled] = enabled }
     suspend fun setBackupFolder(uri: String?) = context.dataStore.edit { if (uri == null) it.remove(Keys.backupFolder) else it[Keys.backupFolder] = uri }
+    suspend fun setBankAlerts(on: Boolean) = context.dataStore.edit { it[Keys.bankAlerts] = on }
     suspend fun setLastBackupAt(ms: Long) = context.dataStore.edit { it[Keys.lastBackupAt] = ms }
 
     companion object {

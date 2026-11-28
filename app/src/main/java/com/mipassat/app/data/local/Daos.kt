@@ -13,6 +13,9 @@ interface RefuelDao {
     @Upsert suspend fun upsert(item: RefuelEntity)
     @Upsert suspend fun upsertAll(items: List<RefuelEntity>)
 
+    @Query("SELECT * FROM refuels WHERE id = :id")
+    suspend fun byId(id: String): RefuelEntity?
+
     @Query("UPDATE refuels SET deleted = 1, updatedAt = :now WHERE id = :id")
     suspend fun markDeleted(id: String, now: Long)
 

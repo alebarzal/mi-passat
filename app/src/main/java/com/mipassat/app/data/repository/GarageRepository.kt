@@ -1,5 +1,7 @@
 package com.mipassat.app.data.repository
 
+import com.mipassat.app.data.bank.BankKind
+import com.mipassat.app.data.bank.BankMove
 import com.mipassat.app.data.local.AppDatabase
 import com.mipassat.app.data.local.ExpenseEntity
 import com.mipassat.app.data.local.MaintenanceEntity
@@ -92,6 +94,47 @@ class GarageRepository @Inject constructor(
         id = item.id.ifBlank { newId() }, garageId = garage(), updatedAt = now()))
 
     suspend fun deleteExpense(id: String) = db.expenseDao().markDeleted(id, now())
+
+    suspend fun refuel(id: String): RefuelEntity? = db.refuelDao().byId(id)
+
+    /** ¿Ya hay un repostaje o gasto de ese día con ese importe? (para no duplicar avisos y extractos). */
+    suspend fun alreadyRecorded(m: BankMove): Boolean {
+        val d = data.first()
+        val day = (m.date ?: LocalDate.now()).toEpochDay()
+        fun same(date: Long, total: Double) = kotlin.math.abs(date - day) <= 1 && kotlin.math.abs(total - m.amount) < 0.01
+        return if (m.kind == BankKind.FUEL) d.refuels.any { same(it.date, it.total) } else d.expenses.any { same(it.date, it.amount) }
+    }
+
+    /**
+     * Guarda un pago detectado por el banco: combustible como repostaje con los litros pendientes,
+     * parking y peajes como gasto. Devuelve el id creado o null si ya estaba.
+     */
+    suspend fun recordBankMove(m: BankMove, source: String): String? {
+        if (alreadyRecorded(m)) return null
+        val id = newId()
+        val date = (m.date ?: LocalDate.now()).toEpochDay()
+        if (m.kind == BankKind.FUEL) {
+            db.refuelDao().upsert(RefuelEntity(
+                id = id, garageId = garage(), date = date, liters = null, pricePerLiter = null, total = m.amount,
+                station = m.merchant, odometerKm = null, fullTank = false, pending = true, source = source, updatedAt = now(),
+            ))
+        } else {
+            db.expenseDao().upsert(ExpenseEntity(
+                id = id, garageId = garage(), category = if (m.kind == BankKind.TOLL) "PEAJE" else "PARKING", date = date,
+                amount = m.amount, place = m.merchant, notes = null, source = source, updatedAt = now(),
+            ))
+        }
+        return id
+    }
+
+    /** Completa un repostaje pendiente con los litros (contestando a la notificación o en la app). */
+    suspend fun completeRefuel(id: String, liters: Double, fullTank: Boolean) {
+        val r = db.refuelDao().byId(id) ?: return
+        db.refuelDao().upsert(r.copy(
+            liters = liters, pricePerLiter = if (liters > 0) r.total / liters else null,
+            fullTank = fullTank, pending = false, updatedAt = now(),
+        ))
+    }
 
     /**
      * ¿Está el garaje sin historial (ni mantenimientos ni repostajes)? Los km o el nivel del

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.9.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Pagos del banco: al pagar en una gasolinera, un parking o un peaje, la app lo detecta en la notificación del banco o de Google Wallet y lo apunta",
+      "En los repostajes te pregunta los litros en la propia notificación (lleno o parcial) y calcula el €/L",
+      "Importar extracto del banco (CSV, TXT o PDF): propone los repostajes, parkings y peajes y no duplica los que ya tienes",
+      "Todo se lee en el móvil; el acceso se da en Ajustes > Pagos del banco"
+    ]
+  },
+  {
     "version": "0.8.0",
     "date": "28 nov 2026",
     "changes": [
