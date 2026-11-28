@@ -51,8 +51,14 @@ import androidx.compose.ui.unit.sp
 import com.mipassat.app.core.theme.Hud
 import com.mipassat.app.domain.CarZone
 import com.mipassat.app.domain.Status
+import com.google.android.filament.Skybox
+import com.google.android.filament.View
 import io.github.sceneview.Scene
+import io.github.sceneview.environment.Environment
+import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberView
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -99,6 +105,32 @@ fun CarViewer(
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val cameraNode = rememberCameraNode(engine)
+
+    // Iluminación de estudio (assets/environments/studio.hdr, generado con environment.mjs): los
+    // reflejos de sus cajas de luz en la pintura y los cristales son lo que hace que parezca real.
+    // Sin cielo visible: el fondo sigue negro para el HUD.
+    val environment = rememberEnvironment(environmentLoader, isOpaque = true) {
+        val black = Skybox.Builder().color(0f, 0f, 0f, 1f).build(engine)
+        runCatching { environmentLoader.createHDREnvironment("environments/studio.hdr", createSkybox = false) }.getOrNull()
+            ?.let { Environment(it.indirectLight?.apply { intensity = IBL_INTENSITY }, black, it.sphericalHarmonics) }
+            // Si no se pudiera cargar, la iluminación neutra de SceneView (como antes).
+            ?: environmentLoader.createEnvironment().let { Environment(it.indirectLight, black, it.sphericalHarmonics) }
+    }
+    // Luz principal más suave: el estudio ya ilumina; esta solo marca volumen desde arriba-delante.
+    val mainLight = rememberMainLightNode(engine) {
+        intensity = 38_000f
+        lightDirection = Direction(-0.45f, -1f, -0.3f)
+    }
+    // Bordes suaves (MSAA + FXAA) y oclusión ambiental: quita el aspecto "de juguete".
+    val view = rememberView(engine).also { v ->
+        remember(v) {
+            v.antiAliasing = View.AntiAliasing.FXAA
+            v.multiSampleAntiAliasingOptions = v.multiSampleAntiAliasingOptions.apply { enabled = true; sampleCount = 4 }
+            v.ambientOcclusionOptions = v.ambientOcclusionOptions.apply { enabled = true; intensity = 0.8f; radius = 0.25f }
+            true
+        }
+    }
+
     val nodes = rememberNodes {
         add(ModelNode(modelInstance = modelLoader.createModelInstance(CarHudModel.FLOOR), autoAnimate = false))
         add(
@@ -134,15 +166,19 @@ fun CarViewer(
     val from = remember { mutableStateOf(OrbitCamera.Pose(0f, 0f, 0f, floatArrayOf(0f, 0f, 0f))) }
     val to = remember { mutableStateOf<OrbitCamera.Pose?>(null) }
     LaunchedEffect(focused) {
+        orbit.limits = null
         from.value = OrbitCamera.Pose(orbit.yaw, orbit.pitch, orbit.distance, orbit.target.copyOf())
-        to.value = if (focused != null) {
+        val dest = if (focused != null) {
             OrbitCamera.poseFor(focused, hud.position(focused))
         } else {
             OrbitCamera.Pose(orbit.yaw, HOME_PITCH, HOME_DISTANCE, HOME_TARGET)
         }
+        to.value = dest
         focusAnim.snapTo(0f)
         focusAnim.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
         to.value = null
+        // Con una zona enfocada solo se puede girar un poco alrededor de ella.
+        if (focused != null) orbit.limits = dest
     }
 
     // Barrido de luz al registrar un repostaje.
@@ -163,7 +199,9 @@ fun CarViewer(
             engine = engine,
             modelLoader = modelLoader,
             environmentLoader = environmentLoader,
-            environment = rememberEnvironment(environmentLoader, isOpaque = true),
+            view = view,
+            environment = environment,
+            mainLightNode = mainLight,
             cameraNode = cameraNode,
             childNodes = nodes,
             cameraManipulator = null,
@@ -337,6 +375,8 @@ private val HOME_TARGET = floatArrayOf(0f, 0.62f, 0f)
 private const val INTRO_DISTANCE = 4.5f
 private const val AUTO_ROTATE = 0.16f   // rad/s
 private const val IDLE_MS = 3500L
+/** Intensidad de la luz del estudio (IBL). */
+private const val IBL_INTENSITY = 26_000f
 
 /** Si el modelo comprado mira hacia otro eje, gíralo aquí (grados alrededor de Y). Ver README. */
 const val CUSTOM_MODEL_ROTATION_Y = 0f

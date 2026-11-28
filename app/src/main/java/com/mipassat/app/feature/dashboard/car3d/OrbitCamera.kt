@@ -16,6 +16,12 @@ class OrbitCamera {
     var distance = 8.2f      // metros
     val target = floatArrayOf(0f, 0.62f, 0f)
 
+    /**
+     * Límites de giro mientras se mira una zona (ruedas, capó...): solo se puede mover un poco
+     * alrededor de la pose de enfoque, no dar la vuelta entera al coche. null = libre.
+     */
+    var limits: Pose? = null
+
     fun eye(): FloatArray {
         val cp = cos(pitch)
         return floatArrayOf(
@@ -27,8 +33,16 @@ class OrbitCamera {
 
     fun clamp() {
         pitch = pitch.coerceIn(0.03f, 1.15f)
-        distance = distance.coerceIn(4.2f, 12f)
+        distance = distance.coerceIn(3.2f, 12f)
         val twoPi = (2 * PI).toFloat()
+        limits?.let { l ->
+            // Diferencia de ángulo en (-π, π] para no saltar al cruzar 0.
+            var d = ((yaw - l.yaw) % twoPi + twoPi) % twoPi
+            if (d > PI) d -= twoPi
+            yaw = l.yaw + d.coerceIn(-FOCUS_YAW, FOCUS_YAW)
+            pitch = pitch.coerceIn((l.pitch - FOCUS_PITCH).coerceAtLeast(0.03f), l.pitch + FOCUS_PITCH)
+            distance = distance.coerceIn(l.distance * 0.8f, l.distance * 1.25f)
+        }
         yaw = ((yaw % twoPi) + twoPi) % twoPi
     }
 
@@ -36,6 +50,10 @@ class OrbitCamera {
     data class Pose(val yaw: Float, val pitch: Float, val distance: Float, val target: FloatArray)
 
     companion object {
+        /** Margen de giro con una zona enfocada: ±25° a los lados y ±11° arriba/abajo. */
+        const val FOCUS_YAW = 0.44f
+        const val FOCUS_PITCH = 0.2f
+
         /**
          * Poses de zoom por punto interactivo. yaw: 0 = lado derecho (+Z), π/2 = frontal (+X),
          * π = lado izquierdo, 3π/2 = trasera.

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.4",
+    "date": "28 nov 2026",
+    "changes": [
+      "Coche 3D más realista: iluminación de estudio, pintura metalizada con barniz, neumáticos mate y bordes suaves",
+      "Matrícula 1829 JHP delante y detrás en el modelo",
+      "Sombra bajo el coche para que no parezca que flota",
+      "Al ver una zona (ruedas, capó...) solo se puede girar un poco alrededor de ella"
+    ]
+  },
+  {
     "version": "0.2.3",
     "date": "28 nov 2026",
     "changes": [

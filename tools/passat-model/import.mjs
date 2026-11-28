@@ -14,8 +14,10 @@
 
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRMaterialsClearcoat } from '@gltf-transform/extensions';
-import { flatten, transformMesh, prune, dedup, weld, simplify, getBounds } from '@gltf-transform/functions';
+import { flatten, transformMesh, prune, dedup, weld, simplifyPrimitive, getBounds } from '@gltf-transform/functions';
+import { KHRMaterialsUnlit } from '@gltf-transform/extensions';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { writeFileSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +27,8 @@ if (!input) { console.error('Uso: node tools/passat-model/import.mjs <entrada.gl
 const outDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../app/src/main/assets/models');
 
 const REAL_LENGTH = 4.767;                  // Passat B8 berlina, metros
-const PAINT = [0.040, 0.044, 0.050];        // gris oscuro (lineal) ≈ #393c40
+const PAINT = [0.055, 0.058, 0.064];        // gris oscuro metalizado (lineal) ≈ #424549
+const PLATE_TEXT = '1829 JHP';
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const doc = await io.read(input);
@@ -68,15 +71,20 @@ for (const m of root.listMaterials()) {
   const name = m.getName();
   if (name === 'primary') {
     m.setName('pintura_gris_oscuro');
-    m.setBaseColorFactor([...PAINT, 1]).setMetallicFactor(0.6).setRoughnessFactor(0.38);
-    m.setExtension('KHR_materials_clearcoat', clearcoat.createClearcoat().setClearcoatFactor(1).setClearcoatRoughnessFactor(0.06));
+    // Pintura metalizada de verdad: base muy metálica con escamas (rugosidad media) y una capa de
+    // barniz casi espejo encima. Es el barniz el que dibuja los reflejos nítidos del estudio.
+    m.setBaseColorFactor([...PAINT, 1]).setMetallicFactor(0.82).setRoughnessFactor(0.3);
+    m.setExtension('KHR_materials_clearcoat', clearcoat.createClearcoat().setClearcoatFactor(1).setClearcoatRoughnessFactor(0.02));
   } else if (name === 'chrome' || name === 'rims') {
-    m.setMetallicFactor(1).setRoughnessFactor(name === 'rims' ? 0.28 : 0.12);
-    if (name === 'rims') m.setBaseColorFactor([0.55, 0.56, 0.58, 1]);
+    m.setMetallicFactor(1).setRoughnessFactor(name === 'rims' ? 0.22 : 0.06);
+    m.setBaseColorFactor(name === 'rims' ? [0.62, 0.63, 0.65, 1] : [0.92, 0.93, 0.95, 1]);
   } else if (name === 'negru') {
-    m.setRoughnessFactor(0.6);                                // plásticos y neumáticos
+    // Neumáticos y plásticos negros: mate, sin brillo de "chicle".
+    m.setBaseColorFactor([0.022, 0.022, 0.024, 1]).setMetallicFactor(0).setRoughnessFactor(0.78);
+  } else if (name === 'interior') {
+    m.setMetallicFactor(0).setRoughnessFactor(0.7);
   } else if (name === 'glass') {
-    m.setBaseColorFactor([0.01, 0.012, 0.015, 0.78]).setRoughnessFactor(0.02).setMetallicFactor(0);
+    m.setBaseColorFactor([0.006, 0.008, 0.01, 0.82]).setRoughnessFactor(0).setMetallicFactor(0);
   } else if (name === 'front') {
     m.setBaseColorFactor([0.85, 0.87, 0.9, 1]).setMetallicFactor(0.9).setRoughnessFactor(0.08);  // faros
   } else if (name === 'back') {
@@ -87,7 +95,16 @@ for (const m of root.listMaterials()) {
 }
 
 // --- 4. Ligero para el móvil -------------------------------------------------------------------
-await doc.transform(dedup(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio: 0.45, error: 0.0006, lockBorder: true }), prune());
+// La carrocería, los cristales y las luces se quedan con toda su geometría (simplificarlas deforma
+// las superficies y la pintura se ve "blanda"); se aligeran las piezas que apenas se ven de cerca.
+await doc.transform(dedup(), weld());
+await MeshoptSimplifier.ready;
+const KEEP = { interior: 0.3, chrome: 0.45, negru: 0.55, rims: 0.7, oglinzi: 0.6 };
+for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
+  const ratio = KEEP[prim.getMaterial()?.getName()];
+  if (ratio) simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error: 0.0008, lockBorder: true });
+}
+await doc.transform(prune());
 
 // --- 5. Wireframe del HUD: cortes reales de la carrocería -----------------------------------------
 const bodyPrims = root.listMeshes()
@@ -198,7 +215,103 @@ const frontAxle = wheelInfo.wheel_FL[0], rearAxle = wheelInfo.wheel_RL[0];
 const hood = pick(p => Math.abs(p[2]) < 0.08 && p[0] > frontAxle - 0.35 && p[0] < frontAxle - 0.15, p => p[1]);
 // Tapa del depósito: costado derecho, aleta trasera por encima de la rueda.
 const fuel = pick(p => Math.abs(p[0] - (rearAxle + 0.02)) < 0.05 && Math.abs(p[1] - 0.93) < 0.04 && p[2] > 0, p => p[2]);
-const plate = pick(p => Math.abs(p[2]) < 0.08 && Math.abs(p[1] - 0.98) < 0.05, p => -p[0]);
+
+// --- 7. Matrículas 1829 JHP y sombra de contacto ------------------------------------------------------
+GlobalFonts.registerFromPath('C:/Windows/Fonts/bahnschrift.ttf', 'Bahnschrift');   // DIN 1451, como las placas
+
+/** Textura de una matrícula española (520 × 110 mm a 2 px/mm) con la franja azul de la UE. */
+function plateImage(text) {
+  const W = 1040, H = 220, c = createCanvas(W, H), g = c.getContext('2d');
+  const round = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+  round(0, 0, W, H, 18); g.fillStyle = '#16181a'; g.fill();                      // reborde oscuro
+  round(6, 6, W - 12, H - 12, 14); g.fillStyle = '#f3f4f0'; g.fill();             // fondo blanco reflectante
+  g.save(); round(6, 6, 84, H - 12, 14); g.clip(); g.fillStyle = '#1d46b0'; g.fillRect(6, 6, 84, H - 12); g.restore();
+  g.fillStyle = '#ffd200';                                                          // 12 estrellas
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, sx = 48 + Math.cos(a) * 26, sy = 70 + Math.sin(a) * 26;
+    g.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 ? 2.6 : 6.2, b = -Math.PI / 2 + k * Math.PI / 5;
+      g[k ? 'lineTo' : 'moveTo'](sx + Math.cos(b) * r, sy + Math.sin(b) * r);
+    }
+    g.closePath(); g.fill();
+  }
+  g.fillStyle = '#ffffff'; g.font = '600 64px Bahnschrift'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillText('E', 48, 184);
+  // Caracteres: estrechos y gruesos como la tipografía de las placas.
+  g.fillStyle = '#121212'; g.font = '600 176px Bahnschrift'; g.textAlign = 'left';
+  const w = g.measureText(text).width, avail = W - 140, sx = Math.min(0.86, avail / w);
+  g.save(); g.translate(112 + (avail - w * sx) / 2, 172); g.scale(sx, 1);
+  g.lineWidth = 3; g.strokeStyle = '#121212'; g.strokeText(text, 0, 0); g.fillText(text, 0, 0);
+  g.restore();
+  return c.toBuffer('image/png');
+}
+
+/** Sombra de contacto: mancha oscura y difusa con la huella del coche, más densa bajo las ruedas. */
+function shadowImage(halfL, halfW, wheels) {
+  const W = 512, H = 256, c = createCanvas(W, H), g = c.getContext('2d');
+  const img = g.createImageData(W, H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const x = (i / (W - 1) * 2 - 1) * SHADOW_L / 2, z = (j / (H - 1) * 2 - 1) * SHADOW_W / 2;
+    const dx = Math.max(0, Math.abs(x) - (halfL - 0.25)), dz = Math.max(0, Math.abs(z) - (halfW - 0.18));
+    let a = 0.72 * Math.exp(-((Math.hypot(dx, dz) / 0.22) ** 2));
+    for (const [wx, wz] of wheels) a = Math.max(a, 0.92 * Math.exp(-(((x - wx) / 0.28) ** 2 + ((z - wz) / 0.13) ** 2)));
+    const o = (j * W + i) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = 0; img.data[o + 3] = Math.round(a * 255);
+  }
+  g.putImageData(img, 0, 0);
+  return c.toBuffer('image/png');
+}
+const SHADOW_L = 5.4, SHADOW_W = 2.5;
+
+const buffer = root.listBuffers()[0];
+const acc = (type, arr) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
+/** Rectángulo con textura; corners = [abajo-izq, abajo-der, arriba-der, arriba-izq] vistos de frente. */
+function addQuad(name, corners, normal, material) {
+  const prim = doc.createPrimitive()
+    .setAttribute('POSITION', acc('VEC3', new Float32Array(corners.flat())))
+    .setAttribute('NORMAL', acc('VEC3', new Float32Array([...normal, ...normal, ...normal, ...normal])))
+    .setAttribute('TEXCOORD_0', acc('VEC2', new Float32Array([0, 1, 1, 1, 1, 0, 0, 0])))
+    .setIndices(acc('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])))
+    .setMaterial(material);
+  root.listScenes()[0].addChild(doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim)));
+}
+
+const allVerts = root.listMeshes().flatMap(m => m.listPrimitives())
+  .filter(p => /pintura|negru|chrome/.test(p.getMaterial()?.getName() ?? ''))
+  .flatMap(p => { const a = p.getAttribute('POSITION'); return Array.from({ length: a.getCount() }, (_, i) => a.getElement(i, [])); });
+
+/** Coloca una placa de 520 × 110 mm pegada a la superficie (side +1 = delante, -1 = detrás). */
+function plateQuad(side, cy, material, name) {
+  const PW = 0.26, PH = 0.055;
+  const protrusion = (y0, y1) => Math.max(...allVerts.filter(p => Math.abs(p[2]) < PW && p[1] > y0 && p[1] < y1).map(p => side * p[0]));
+  const pTop = protrusion(cy + 0.02, cy + 0.06), pBot = protrusion(cy - 0.06, cy - 0.02), pMid = protrusion(cy - PH, cy + PH);
+  const slope = (pTop - pBot) / 0.08;                       // cuánto sale la superficie al subir
+  const n = [side, -slope, 0], nl = Math.hypot(...n); n.forEach((v, i) => (n[i] = v / nl));
+  const c = [side * (pMid + 0.006), cy, 0];
+  const f = n.map(v => -v);                                 // quien mira la placa mira hacia -n
+  const right = [f[1] * 0 - f[2] * 1, f[2] * 0 - f[0] * 0, f[0] * 1 - f[1] * 0]; // f × (0,1,0)
+  const rl = Math.hypot(...right); right.forEach((v, i) => (right[i] = v / rl));
+  const up = [right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2], right[0] * f[1] - right[1] * f[0]];
+  const at = (a, b) => c.map((v, i) => v + right[i] * a + up[i] * b);
+  addQuad(name, [at(-PW, -PH), at(PW, -PH), at(PW, PH), at(-PW, PH)], n, material);
+  return c;
+}
+
+const plateTex = doc.createTexture('matricula').setImage(plateImage(PLATE_TEXT)).setMimeType('image/png');
+const plateMat = doc.createMaterial('matricula').setBaseColorTexture(plateTex).setMetallicFactor(0).setRoughnessFactor(0.4);
+const rearPlate = plateQuad(-1, 0.70, plateMat, 'matricula_trasera');
+plateQuad(1, 0.43, plateMat, 'matricula_delantera');
+
+const unlit = doc.createExtension(KHRMaterialsUnlit);
+const shadowTex = doc.createTexture('sombra').setImage(shadowImage(L / 2, 0.92, Object.values(wheelInfo).map(w => [w[0], Math.sign(w[2]) * 0.8])))
+  .setMimeType('image/png');
+const shadowMat = doc.createMaterial('sombra_contacto').setBaseColorTexture(shadowTex).setBaseColorFactor([1, 1, 1, 1])
+  .setAlphaMode('BLEND').setMetallicFactor(0).setRoughnessFactor(1);
+shadowMat.setExtension('KHR_materials_unlit', unlit.createUnlit());
+const sy = 0.004, hl = SHADOW_L / 2, hw = SHADOW_W / 2;
+// Vista desde arriba: "derecha" de la imagen = +X (morro), "arriba" = -Z.
+addQuad('sombra_contacto', [[-hl, sy, hw], [hl, sy, hw], [hl, sy, -hw], [-hl, sy, -hw]], [0, 1, 0], shadowMat);
 
 const r3 = v => Math.round(v * 1000) / 1000;
 const hud = {
@@ -209,7 +322,7 @@ const hud = {
     ...Object.fromEntries(Object.entries(wheelInfo).map(([k, v]) => [k, v.map(r3)])),
     hood: [hood[0], hood[1] + 0.01, hood[2]].map(r3),
     fuel: [fuel[0], fuel[1], fuel[2] + 0.01].map(r3),
-    plate: [plate[0] - 0.02, plate[1], 0].map(r3),
+    plate: [rearPlate[0] - 0.01, rearPlate[1], 0].map(r3),
   },
 };
 

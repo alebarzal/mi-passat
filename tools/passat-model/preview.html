@@ -9,10 +9,18 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.5;
 document.body.appendChild(r.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1016);
-scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+// ?env=studio usa la misma iluminación de estudio que la app (environment.mjs); si no, una sala genérica.
+const pmrem = new THREE.PMREMGenerator(r);
+if (new URLSearchParams(location.search).get('env') === 'studio') {
+  r.toneMappingExposure = 1.0;
+  new RGBELoader().load('../../app/src/main/assets/environments/studio.hdr', t => {
+    t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pmrem.fromEquirectangular(t).texture;
+  });
+} else scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100);
 const view = new URLSearchParams(location.search).get('v') || 'front34';
 const views = { front34: [4.6, 1.8, 4.2], side: [0, 1.0, 7], rear34: [-4.6, 1.8, -4.2], top: [0.01, 8, 0] };
@@ -22,7 +30,7 @@ const ctl = new OrbitControls(cam, r.domElement); ctl.target.set(0, 0.6, 0); ctl
 scene.add(new THREE.GridHelper(12, 24, 0x1f5f8f, 0x15202b));
 // ?m=custom carga el modelo importado (import.mjs); ?hud=1 dibuja el wireframe y los puntos del HUD.
 const q = new URLSearchParams(location.search), suffix = q.get('m') === 'custom' ? '_custom' : '';
-if (q.get('car') !== '0') new GLTFLoader().load(`../../app/src/main/assets/models/passat_b8${suffix}.glb`, g => { scene.add(g.scene); window.loaded = true; });
+if (q.get('car') !== '0') new GLTFLoader().load(`../../app/src/main/assets/models/passat_b8${suffix}.glb?t=${Date.now()}`, g => { scene.add(g.scene); window.loaded = true; });
 if (q.get('hud')) fetch(`../../app/src/main/assets/models/passat_hud${suffix}.json`).then(r => r.json()).then(h => {
   const mat = new THREE.LineBasicMaterial({ color: 0x38e1ff });
   for (const l of h.lines) scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(l.map(p => new THREE.Vector3(...p))), mat));
