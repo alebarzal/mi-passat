@@ -32,6 +32,10 @@ data class CarSettings(
     val fuelAnchorDate: Long?,
     val lastSeenVersionCode: Long,
     val obdEnabled: Boolean,
+    /** Carpeta (árbol SAF) de la copia automática diaria, o null si está desactivada. */
+    val backupFolder: String? = null,
+    /** Última copia automática correcta (epoch ms). */
+    val lastBackupAt: Long? = null,
 )
 
 @Singleton
@@ -48,6 +52,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val obdEnabled = booleanPreferencesKey("obd_enabled")
         // v2: en la 0.2.6 no se cargaban si ya había km puestos; así se ofrecen otra vez.
         val demoOffered = booleanPreferencesKey("demo_offered_v2")
+        val backupFolder = stringPreferencesKey("backup_folder")
+        val lastBackupAt = longPreferencesKey("last_backup_at")
     }
 
     /**
@@ -70,6 +76,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             fuelAnchorDate = p[Keys.fuelAnchorDate],
             lastSeenVersionCode = p[Keys.lastSeenVersion] ?: 0L,
             obdEnabled = p[Keys.obdEnabled] ?: false,
+            backupFolder = p[Keys.backupFolder],
+            lastBackupAt = p[Keys.lastBackupAt],
         )
     }
 
@@ -102,6 +110,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     suspend fun setLastSeenVersion(code: Long) = context.dataStore.edit { it[Keys.lastSeenVersion] = code }
     suspend fun setObdEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.obdEnabled] = enabled }
+    suspend fun setBackupFolder(uri: String?) = context.dataStore.edit { if (uri == null) it.remove(Keys.backupFolder) else it[Keys.backupFolder] = uri }
+    suspend fun setLastBackupAt(ms: Long) = context.dataStore.edit { it[Keys.lastBackupAt] = ms }
 
     companion object {
         const val DEFAULT_PLATE = "1829 JHP"

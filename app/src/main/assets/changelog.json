@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.8.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Copia de seguridad en Ajustes: exporta todo (mantenimientos, repostajes, gastos, km, intervalos, ajustes y fotos de tickets) a un JSON y restáuralo en cualquier móvil",
+      "Copia automática diaria en la carpeta que elijas (se guardan las 7 últimas)",
+      "Nuevos tipos: calentadores, escobillas del limpiaparabrisas y revisión de niveles (cada 3 meses)"
+    ]
+  },
+  {
     "version": "0.7.1",
     "date": "28 nov 2026",
     "changes": [

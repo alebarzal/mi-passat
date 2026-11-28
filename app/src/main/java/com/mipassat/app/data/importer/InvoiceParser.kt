@@ -52,6 +52,8 @@ object InvoiceParser {
         MaintenanceType.FILTRO_HABITACULO to Regex("habitaculo|antipolen|polen|filtro (de )?cabina"),
         MaintenanceType.FILTRO_AIRE to Regex("filtro (de )?aire"),
         MaintenanceType.FILTRO_COMBUSTIBLE to Regex("filtro (de )?(combustible|gasoil|gasoleo|gasolina)"),
+        MaintenanceType.ESCOBILLAS to Regex("escobilla|limpiaparabrisas (delantero|trasero)|wiper|aerotwin"),
+        MaintenanceType.CALENTADORES to Regex("calentador|bujia(s)? de (pre)?calentamiento|precalentamiento"),
         MaintenanceType.CORREA_ACCESORIOS to Regex("correa (de )?(accesorios|auxiliar|alternador|servicio|poly-?v|multipista|trapezoidal)"),
         MaintenanceType.DISTRIBUCION to Regex("distribucion|correa dentada"),
         MaintenanceType.LIMPIAPARABRISAS to Regex("liquido (de )?(limpia|lava)parabrisas|lavaparabrisas|limpiacristales"),

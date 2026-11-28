@@ -32,6 +32,11 @@ enum class MaintenanceType(
     LIMPIAPARABRISAS("Líquido limpiaparabrisas", null, 6, CarZone.ENGINE),
     /** Correa poly-V del alternador y el compresor del aire acondicionado. */
     CORREA_ACCESORIOS("Correa de accesorios", 120_000, 96, CarZone.ENGINE),
+    /** Calentadores (bujías de precalentamiento) del diésel. */
+    CALENTADORES("Calentadores", 120_000, null, CarZone.ENGINE),
+    /** Mirar aceite, refrigerante, frenos y limpiaparabrisas con el capó abierto. */
+    NIVELES("Revisión de niveles", null, 3, CarZone.ENGINE),
+    ESCOBILLAS("Escobillas del limpiaparabrisas", null, 12, CarZone.GENERAL),
     REVISION("Revisión general", 30_000, 24, CarZone.GENERAL),
     /** Diagnosis, chequeos y controles de niveles: cuentan en el gasto, sin intervalo ni avisos. */
     CHEQUEOS("Chequeos y controles", null, null, CarZone.GENERAL),

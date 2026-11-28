@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.mipassat.app.data.repository.GarageRepository
 import com.mipassat.app.feature.widget.MiPassatWidget
+import com.mipassat.app.work.BackupWorker
 import com.mipassat.app.work.MaintenanceReminderWorker
 import com.mipassat.app.work.UpdateCheckWorker
 import dagger.hilt.android.HiltAndroidApp
@@ -38,6 +39,7 @@ class MiPassatApp : Application(), Configuration.Provider {
         MaintenanceReminderWorker.ensureChannel(this)
         MaintenanceReminderWorker.schedule(this)
         UpdateCheckWorker.schedule(this)
+        BackupWorker.schedule(this)
         // El widget se redibuja cada vez que cambia algún dato (repostaje, mantenimiento, km...).
         scope.launch {
             MiPassatWidget.refresh(this@MiPassatApp)

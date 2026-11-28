@@ -20,6 +20,7 @@ pdfbox = "2.0.27.0"
 glance = "1.1.1"
 
 [libraries]
+documentfile = { module = "androidx.documentfile:documentfile", version = "1.0.1" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 pdfbox-jvm ={ module = "org.apache.pdfbox:pdfbox", version = "2.0.32" }

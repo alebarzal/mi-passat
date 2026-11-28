@@ -193,6 +193,8 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text("Compartir con tu pareja y sincronizar con Supabase llega en una fase próxima.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
         }
 
+        BackupCard()
+
         DataCard(vm)
 
         UpdateSettingsCard()

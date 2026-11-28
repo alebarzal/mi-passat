@@ -3,6 +3,7 @@ package com.mipassat.app.data.local
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /*
  * Tablas locales (Room). Son la caché sin conexión de las tablas de Supabase:
@@ -12,6 +13,7 @@ import androidx.room.PrimaryKey
  */
 
 /** Repostaje. `liters` puede faltar si vino de una notificación del banco y aún no se ha contestado. */
+@Serializable
 @Entity(tableName = "refuels", indices = [Index("garageId"), Index("date")])
 data class RefuelEntity(
     @PrimaryKey val id: String,
@@ -32,6 +34,7 @@ data class RefuelEntity(
 )
 
 /** Registro de mantenimiento (aceite, neumáticos, ITV...). `type` es un [com.mipassat.app.domain.MaintenanceType]. */
+@Serializable
 @Entity(tableName = "maintenance", indices = [Index("garageId"), Index("type")])
 data class MaintenanceEntity(
     @PrimaryKey val id: String,
@@ -53,6 +56,7 @@ data class MaintenanceEntity(
 )
 
 /** Gastos de parking y peajes (no se incluyen lavados). */
+@Serializable
 @Entity(tableName = "expenses", indices = [Index("garageId"), Index("date")])
 data class ExpenseEntity(
     @PrimaryKey val id: String,
@@ -70,6 +74,7 @@ data class ExpenseEntity(
 )
 
 /** Lectura del cuentakilómetros (ajuste manual, viaje por Bluetooth, OBD2...). */
+@Serializable
 @Entity(tableName = "odometer", indices = [Index("garageId")])
 data class OdometerEntity(
     @PrimaryKey val id: String,
@@ -83,6 +88,7 @@ data class OdometerEntity(
 )
 
 /** Intervalo personalizado de un tipo de mantenimiento (si no hay fila, se usan los valores por defecto). */
+@Serializable
 @Entity(tableName = "maintenance_intervals", primaryKeys = ["garageId", "type"])
 data class MaintenanceIntervalEntity(
     val garageId: String,

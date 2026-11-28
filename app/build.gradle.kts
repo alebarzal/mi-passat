@@ -26,8 +26,8 @@ android {
         targetSdk = 35
         // Al publicar una versión: sube los dos, añade la entrada en assets/changelog.json
         // y crea la release vX.Y.Z en GitHub con el APK (ver README).
-        versionCode = 18
-        versionName = "0.7.1"
+        versionCode = 19
+        versionName = "0.8.0"
 
         // Solo móviles de 64 bits (todos los actuales): el APK baja de ~57 MB a menos de la mitad,
         // porque las librerías nativas de Filament no se incluyen para 4 arquitecturas.
@@ -114,6 +114,8 @@ dependencies {
     implementation(libs.glance.appwidget)
     // Lectura del texto de facturas en PDF (sin conexión).
     implementation(libs.pdfbox.android)
+    // Copia de seguridad automática en una carpeta elegida por el usuario.
+    implementation(libs.documentfile)
 
     testImplementation(libs.junit)
     // Solo para probar el lector con facturas reales en el ordenador (PdfBox de escritorio, misma base que el de Android).
