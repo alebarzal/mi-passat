@@ -189,7 +189,24 @@ fun TripScreen(onBack: () -> Unit, vm: TripViewModel = hiltViewModel()) {
             val t = live
             GlassCard(accent = if (t != null) Hud.Green else Hud.Cyan) {
                 HudLabel("Modo viaje", color = if (t != null) Hud.Green else Hud.Cyan)
-                if (t == null) {
+                // Se vuelve a mirar al terminar un viaje (finished cambia) o al empezar/parar.
+                val lastFinished = TripTracker.finished.collectAsStateWithLifecycle().value
+                val halfDone = remember(t, lastFinished) { if (t == null) TripTracker.interrupted(context) else null }
+                if (t == null && halfDone != null) {
+                    Text(
+                        "Hay un viaje a medias: ${Format.one(halfDone.distanceM / 1000)} km desde las " +
+                            java.time.Instant.ofEpochMilli(halfDone.startedAt).atZone(java.time.ZoneId.systemDefault()).toLocalTime().withNano(0).withSecond(0) +
+                            ". La app se cerró mientras medía.",
+                        color = Hud.Amber, style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { withLocation { TripService.start(context) } },
+                            colors = ButtonDefaults.buttonColors(containerColor = Hud.Cyan, contentColor = Hud.Background),
+                        ) { Text("Continuar") }
+                        OutlinedButton(onClick = { TripService.stop(context) }) { Text("Terminar y guardar", color = Hud.Cyan) }
+                    }
+                } else if (t == null) {
                     Text(
                         "Mide con el GPS los km del viaje, suma los km al cuentakilómetros, estima el gasóleo gastado y deja el coche aparcado donde acabes.",
                         color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,

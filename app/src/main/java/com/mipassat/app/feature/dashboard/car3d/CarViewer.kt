@@ -239,7 +239,15 @@ fun CarViewer(
     LaunchedEffect(focused) {
         orbit.limits = null
         from.value = OrbitCamera.Pose(orbit.yaw, orbit.pitch, orbit.distance, orbit.target.copyOf())
-        val dest = if (focused != null) {
+        val dest = if (focused == Hotspot.HOOD && viewSize.width > 0) {
+            val base = OrbitCamera.poseFor(focused, hud.position(focused))
+            // Hueco central libre: el ancho menos las dos columnas de tarjetas, y un margen para que
+            // tampoco tapen el cuerpo de cada pieza (no solo su punto).
+            val w = viewSize.width.toFloat()
+            val free = with(density) { w / 2 - (BAY_CARD_PAD + BAY_CARD_W + BAY_PIECE_MARGIN).dp.toPx() }
+            val pts = EnginePart.entries.map { hud.position(it) }
+            base.copy(distance = OrbitCamera.fitDistance(base, pts, kotlin.math.tan(Math.toRadians(H_FOV_DEG / 2)).toFloat(), (free / (w / 2)).coerceIn(0.2f, 0.9f)))
+        } else if (focused != null) {
             OrbitCamera.poseFor(focused, hud.position(focused))
         } else {
             OrbitCamera.Pose(orbit.yaw, HOME_PITCH, HOME_DISTANCE, HOME_TARGET)
@@ -251,6 +259,9 @@ fun CarViewer(
         // Con una zona enfocada solo se puede girar un poco alrededor de ella.
         if (focused != null) orbit.limits = dest
     }
+
+    val carHud = remember { Animatable(1f) }
+    LaunchedEffect(focused) { carHud.animateTo(if (focused == Hotspot.HOOD) 0f else 1f, tween(if (focused == Hotspot.HOOD) 250 else 600)) }
 
     // Barrido de luz al registrar un repostaje.
     val sweep = remember { Animatable(1f) }
@@ -317,7 +328,10 @@ fun CarViewer(
                 val e = floatArrayOf(orbit.target[0] + dir[0] * k, orbit.target[1] + dir[1] * k, orbit.target[2] + dir[2] * k)
                 cameraNode.position = Position(e[0], e[1], e[2])
                 cameraNode.lookAt(Position(orbit.target[0], orbit.target[1], orbit.target[2]))
-                cameraNode.setProjection(FOV_DEG)
+                if (viewSize.width > 0) {
+                    val tanV = kotlin.math.tan(Math.toRadians(H_FOV_DEG / 2)) * viewSize.height / viewSize.width
+                    cameraNode.setProjection(Math.toDegrees(2 * kotlin.math.atan(tanV)))
+                }
 
                 if (viewSize.width > 0) {
                     val p = DoubleArray(16); val v = DoubleArray(16)
@@ -418,8 +432,9 @@ fun CarViewer(
 
             // 6) Puntos interactivos con color de estado (los avisos laten).
             if (t >= 0.85f) {
-                val a = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
+                val a = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f) * carHud.value
                 for (h in Hotspot.entries) {
+                    if (carHud.value <= 0.01f) break
                     // Con el capó abierto su punto quedaría en medio del motor: mandan las piezas.
                     if (h == Hotspot.HOOD && focused == Hotspot.HOOD) continue
                     val p = hotspotPosition(hud, h, proj)
@@ -454,7 +469,7 @@ fun CarViewer(
                 placed.forEachIndexed { i, (c, h, a) ->
                     val visible = focused == null || focused.zone == c.zone
                     // Con el vano a la vista, las tarjetas se apartan para dejar sitio a las piezas.
-                    val bayFade = 1f - bayA
+                    val bayFade = carHud.value
                     val stagger = ((ci - i * 0.12f) / 0.64f).coerceIn(0f, 1f)
                     if (stagger <= 0f) return@forEachIndexed
                     val rect = calloutLayout.rectFor(c.zone, size, this) ?: return@forEachIndexed
@@ -468,7 +483,12 @@ fun CarViewer(
 // ----------------------------------------------------------------------------------------------
 // Parámetros de cámara
 
-private const val FOV_DEG = 30.0
+/**
+ * Campo de visión horizontal (grados). Fijo en horizontal: si el visor crece en alto (capó abierto)
+ * el coche no se agranda, solo se ve más por arriba y por abajo. Con el visor de 380 dp equivale a
+ * los 30° verticales de antes en un móvil de unos 400 dp de ancho.
+ */
+private const val H_FOV_DEG = 32.0
 private const val HOME_PITCH = 0.14f
 /** Distancia de reposo: el coche entero cabe en diagonal con margen (a 8,2 m se cortaba el morro). */
 private const val HOME_DISTANCE = 9.4f
@@ -481,7 +501,7 @@ private const val HOOD_ANGLE = 52f
 private const val TRUNK_ANGLE = -62f
 private const val DOOR_ANGLE = -60f
 /** Apertura del capó (0..1) a partir de la cual se ven y se pueden tocar las piezas del vano. */
-private const val BAY_VISIBLE_FROM = 0.6f
+private const val BAY_VISIBLE_FROM = 0.75f
 /**
  * Brillo emisivo de faros (blanco algo frío, LED) y pilotos de freno (rojo). Filament escala la
  * emisión con la exposición de la cámara, por eso los valores son altos; el bloom hace el halo.
@@ -664,7 +684,7 @@ private class BayLayout {
     val rects = mutableMapOf<EnginePart, Rect>()
 
     fun place(anchors: Map<EnginePart, Offset>, size: Size, d: androidx.compose.ui.unit.Density): Map<EnginePart, Rect> = with(d) {
-        val w = BAY_CARD_W.dp.toPx(); val h = BAY_CARD_H.dp.toPx(); val pad = 8.dp.toPx()
+        val w = BAY_CARD_W.dp.toPx(); val h = BAY_CARD_H.dp.toPx(); val pad = BAY_CARD_PAD.dp.toPx()
         // Mitad y mitad por posición horizontal (la columna izquierda se lleva la que sobre).
         val byX = anchors.entries.sortedBy { it.value.x }
         val leftN = (byX.size + 1) / 2
@@ -692,7 +712,10 @@ private class BayLayout {
 }
 
 /** Ancho y alto (dp) de las tarjetas del vano: más pequeñas que las del coche, caben 5 por columna. */
-private const val BAY_CARD_W = 112
+private const val BAY_CARD_W = 104
+/** Margen de las tarjetas al borde y espacio libre (dp) que se deja alrededor de cada pieza. */
+private const val BAY_CARD_PAD = 8
+private const val BAY_PIECE_MARGIN = 18
 private const val BAY_CARD_H = 46
 
 private fun DrawScope.drawEngineBay(

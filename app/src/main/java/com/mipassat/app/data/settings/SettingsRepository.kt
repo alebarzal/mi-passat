@@ -49,6 +49,13 @@ data class CarSettings(
     /** Adaptador OBD2 ELM327 emparejado. */
     val obdAddress: String? = null,
     val obdName: String? = null,
+    /** Gasolinera favorita (para el histórico de precios y el aviso de bajada). */
+    val favStationId: String? = null,
+    val favStationName: String? = null,
+    val favStationLat: Double? = null,
+    val favStationLng: Double? = null,
+    /** Combustible elegido en Gasolineras ([com.mipassat.app.data.prices.Fuel]); null = el del coche. */
+    val stationsFuel: String? = null,
 )
 
 @Singleton
@@ -76,6 +83,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val carBtName = stringPreferencesKey("car_bt_name")
         val obdAddress = stringPreferencesKey("obd_address")
         val obdName = stringPreferencesKey("obd_name")
+        val favStationId = stringPreferencesKey("fav_station_id")
+        val favStationName = stringPreferencesKey("fav_station_name")
+        val favStationLat = doublePreferencesKey("fav_station_lat")
+        val favStationLng = doublePreferencesKey("fav_station_lng")
+        val stationsFuel = stringPreferencesKey("stations_fuel")
     }
 
     /**
@@ -109,6 +121,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             carBtName = p[Keys.carBtName],
             obdAddress = p[Keys.obdAddress],
             obdName = p[Keys.obdName],
+            favStationId = p[Keys.favStationId],
+            favStationName = p[Keys.favStationName],
+            favStationLat = p[Keys.favStationLat],
+            favStationLng = p[Keys.favStationLng],
+            stationsFuel = p[Keys.stationsFuel],
         )
     }
 
@@ -161,6 +178,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         else { it[Keys.carBtAddress] = address; if (name != null) it[Keys.carBtName] = name }
     }
     suspend fun setObdAdapter(address: String, name: String) = context.dataStore.edit { it[Keys.obdAddress] = address; it[Keys.obdName] = name }
+    suspend fun setFavStation(id: String?, name: String?, lat: Double?, lng: Double?) = context.dataStore.edit {
+        if (id == null || name == null || lat == null || lng == null) {
+            it.remove(Keys.favStationId); it.remove(Keys.favStationName); it.remove(Keys.favStationLat); it.remove(Keys.favStationLng)
+        } else { it[Keys.favStationId] = id; it[Keys.favStationName] = name; it[Keys.favStationLat] = lat; it[Keys.favStationLng] = lng }
+    }
+    suspend fun setStationsFuel(fuel: String) = context.dataStore.edit { it[Keys.stationsFuel] = fuel }
     suspend fun setBankAlerts(on: Boolean) = context.dataStore.edit { it[Keys.bankAlerts] = on }
     suspend fun setLastBackupAt(ms: Long) = context.dataStore.edit { it[Keys.lastBackupAt] = ms }
 

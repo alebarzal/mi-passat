@@ -45,6 +45,7 @@ class SyncException(message: String) : IOException(message)
  */
 @Singleton
 class SyncManager @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val db: AppDatabase,
     private val settings: SettingsRepository,
 ) {
@@ -85,11 +86,73 @@ class SyncManager @Inject constructor(
                     prefer = "resolution=ignore-duplicates,return=minimal")
                 push(api, g)
                 pull(api, g)
+                // Archivos al final: si fallan (sin espacio, archivo enorme...) los datos ya están al día.
+                runCatching { pushFiles(api, g) }
+                pullFiles(api, g)
                 settings.setSyncResult(true, null)
             } catch (e: Exception) {
                 settings.setSyncResult(false, e.message ?: e.javaClass.simpleName)
                 throw e
             }
+        }
+    }
+
+    // --- Archivos (tickets y guantera) ------------------------------------------------------------
+
+    @kotlinx.serialization.Serializable
+    private data class FileRow(
+        @kotlinx.serialization.SerialName("garage_id") val garageId: String,
+        val path: String,
+        val mime: String? = null,
+        val data: String,
+        @kotlinx.serialization.SerialName("updated_at") val updatedAt: Long,
+        val deleted: Boolean = false,
+    )
+
+    /** Carpetas sincronizadas dentro de filesDir. */
+    private val folders = listOf("tickets", "guantera")
+
+    /** Lo que ya está en el servidor (subido o bajado), por garaje: no se vuelve a subir. */
+    private fun knownFile(g: String) = java.io.File(context.filesDir, "sync-archivos-$g.txt")
+    private fun known(g: String): MutableSet<String> = knownFile(g).takeIf { it.exists() }?.readLines()?.toMutableSet() ?: mutableSetOf()
+
+    private suspend fun pushFiles(api: Api, g: String) {
+        val done = known(g)
+        for (folder in folders) {
+            val dir = java.io.File(context.filesDir, folder)
+            for (f in dir.listFiles().orEmpty().filter { it.isFile && it.length() in 1..MAX_FILE }) {
+                val path = "$folder/${f.name}"
+                if (path in done) continue
+                val mime = if (f.extension.equals("pdf", true)) "application/pdf" else if (f.extension.equals("png", true)) "image/png" else "image/jpeg"
+                val row = FileRow(g, path, mime, android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP), System.currentTimeMillis())
+                api.request("POST", "files?on_conflict=garage_id,path", json.encodeToString(ListSerializer(FileRow.serializer()), listOf(row)),
+                    prefer = "resolution=merge-duplicates,return=minimal")
+                done += path
+                knownFile(g).writeText(done.joinToString("\n"))
+            }
+        }
+    }
+
+    private suspend fun pullFiles(api: Api, g: String) {
+        var mark = settings.syncMark("pull_files")
+        val done = known(g)
+        while (true) {
+            val body = api.request("GET", "files?garage_id=eq.$g&server_at=gt.$mark&order=server_at.asc&limit=$FILE_PAGE&select=garage_id,path,mime,data,updated_at,deleted,server_at")
+            val arr = json.parseToJsonElement(body).jsonArray
+            if (arr.isEmpty()) break
+            for (el in arr) {
+                val row = json.decodeFromJsonElement(FileRow.serializer(), el)
+                val folder = row.path.substringBefore('/'); val name = row.path.substringAfter('/')
+                // Solo carpetas conocidas y nombres simples (nada de salir de la carpeta de la app).
+                if (folder !in folders || name.isBlank() || name.contains('/') || name.contains('\\') || name == "..") continue
+                val out = java.io.File(java.io.File(context.filesDir, folder).apply { mkdirs() }, name)
+                if (!row.deleted && !out.exists()) out.writeBytes(android.util.Base64.decode(row.data, android.util.Base64.NO_WRAP))
+                done += row.path
+            }
+            knownFile(g).writeText(done.joinToString("\n"))
+            mark = arr.maxOf { (it as JsonObject)["server_at"]!!.jsonPrimitive.long }
+            settings.setSyncMark("pull_files", mark)
+            if (arr.size < FILE_PAGE) break
         }
     }
 
@@ -212,6 +275,9 @@ class SyncManager @Inject constructor(
 
     companion object {
         private const val PAGE = 1000
+        private const val FILE_PAGE = 10
+        /** Archivos de más de 8 MB no se suben (se quedan en el móvil y en la copia). */
+        private const val MAX_FILE = 8L * 1024 * 1024
         /** Código de garaje válido (UUID). */
         val CODE = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     }

@@ -328,9 +328,13 @@ private fun HistoryItem(r: MaintenanceEntity, onEdit: () -> Unit, onDelete: () -
 /** Miniatura de la foto del ticket guardada en la carpeta privada de la app. */
 @Composable
 fun TicketImage(path: String, modifier: Modifier = Modifier) {
+    val filesDir = androidx.compose.ui.platform.LocalContext.current.filesDir
     val bmp by produceState<ImageBitmap?>(null, path) {
         value = withContext(Dispatchers.IO) {
             runCatching {
+                // La ruta puede venir de otro móvil (sincronización o copia): se busca por el nombre.
+                @Suppress("NAME_SHADOWING")
+                val path = path.takeIf { java.io.File(it).exists() } ?: java.io.File(java.io.File(filesDir, "tickets"), java.io.File(path).name).path
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(path, bounds)
                 val sample = generateSequence(1) { it * 2 }.first { maxOf(bounds.outWidth, bounds.outHeight) / it <= 512 }

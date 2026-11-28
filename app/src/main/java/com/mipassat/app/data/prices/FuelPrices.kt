@@ -19,7 +19,13 @@ import javax.inject.Singleton
 import kotlin.math.cos
 import kotlin.math.sqrt
 
-/** Gasolinera con su precio del combustible del coche. */
+/** Combustibles que publica el Ministerio y que interesan para un coche. */
+enum class Fuel(val label: String) {
+    DIESEL("Gasóleo A"), DIESEL_PREMIUM("Gasóleo Premium"), G95("Gasolina 95"), G95_PREMIUM("Gasolina 95 Premium"),
+    G98("Gasolina 98"), GLP("GLP"), ADBLUE("AdBlue"),
+}
+
+/** Gasolinera con sus precios. */
 data class Station(
     val id: String,
     val brand: String,
@@ -28,9 +34,11 @@ data class Station(
     val schedule: String,
     val lat: Double,
     val lng: Double,
-    val diesel: Double?,
-    val gasoline95: Double?,
-)
+    val prices: Map<Fuel, Double>,
+) {
+    val diesel get() = prices[Fuel.DIESEL]
+    val gasoline95 get() = prices[Fuel.G95]
+}
 
 /** Fila tal cual la da la API del Ministerio (precios y coordenadas con coma decimal). */
 @Serializable
@@ -44,6 +52,11 @@ private data class ApiStation(
     @SerialName("Longitud (WGS84)") val lng: String = "",
     @SerialName("Precio Gasoleo A") val diesel: String = "",
     @SerialName("Precio Gasolina 95 E5") val gasoline95: String = "",
+    @SerialName("Precio Gasoleo Premium") val dieselPremium: String = "",
+    @SerialName("Precio Gasolina 95 E5 Premium") val g95Premium: String = "",
+    @SerialName("Precio Gasolina 98 E5") val g98: String = "",
+    @SerialName("Precio Gases licuados del petróleo") val glp: String = "",
+    @SerialName("Precio Adblue") val adblue: String = "",
 )
 
 @Serializable
@@ -65,6 +78,11 @@ class FuelPrices @Inject constructor(@ApplicationContext private val context: Co
         val provinces = nearestProvinces(lat, lng, 3)
         val all = provinces.map { async(Dispatchers.IO) { province(it) } }.awaitAll().flatten().distinctBy { it.id }
         all.map { it to Locator.distanceM(lat, lng, it.lat, it.lng) / 1000.0 }.filter { it.second <= radiusKm }
+    }
+
+    /** Una gasolinera concreta (la favorita) buscándola en las provincias de su zona. */
+    suspend fun station(id: String, lat: Double, lng: Double): Station? = coroutineScope {
+        nearestProvinces(lat, lng, 2).map { async(Dispatchers.IO) { province(it) } }.awaitAll().flatten().firstOrNull { it.id == id }
     }
 
     private suspend fun province(id: String): List<Station> = withContext(Dispatchers.IO) {
@@ -99,7 +117,11 @@ class FuelPrices @Inject constructor(@ApplicationContext private val context: Co
         fun parse(text: String): List<Station> = json.decodeFromString(ApiResponse.serializer(), text).stations.mapNotNull { a ->
             val lat = num(a.lat) ?: return@mapNotNull null
             val lng = num(a.lng) ?: return@mapNotNull null
-            Station(a.id, a.brand.trim(), a.address.trim(), a.town.trim(), a.schedule.trim(), lat, lng, num(a.diesel), num(a.gasoline95))
+            val prices = listOf(
+                Fuel.DIESEL to a.diesel, Fuel.DIESEL_PREMIUM to a.dieselPremium, Fuel.G95 to a.gasoline95,
+                Fuel.G95_PREMIUM to a.g95Premium, Fuel.G98 to a.g98, Fuel.GLP to a.glp, Fuel.ADBLUE to a.adblue,
+            ).mapNotNull { (f, v) -> num(v)?.let { f to it } }.toMap()
+            Station(a.id, a.brand.trim(), a.address.trim(), a.town.trim(), a.schedule.trim(), lat, lng, prices)
         }
 
         /** Capitales de provincia (código INE): sirven para saber qué provincias descargar. */

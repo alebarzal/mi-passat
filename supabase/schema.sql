@@ -136,6 +136,18 @@ create table if not exists public.documents (
   deleted       boolean not null default false
 );
 
+-- Archivos (fotos de tickets y documentos de la guantera) en Base64. Van en una tabla y no en
+-- Storage porque así las mismas políticas RLS con la cabecera x-garage-id los protegen.
+create table if not exists public.files (
+  garage_id     uuid not null references public.garages(id) on delete cascade,
+  path          text not null,
+  mime          text,
+  data          text not null,
+  updated_at    bigint not null,
+  deleted       boolean not null default false,
+  primary key (garage_id, path)
+);
+
 -- Índices para la sincronización incremental ("dame lo cambiado desde X").
 create index if not exists refuels_sync     on public.refuels (garage_id, updated_at);
 create index if not exists maintenance_sync on public.maintenance (garage_id, updated_at);
@@ -154,7 +166,7 @@ end $;
 do $
 declare t text;
 begin
-  foreach t in array array['refuels', 'maintenance', 'expenses', 'odometer', 'maintenance_intervals', 'trips', 'parking', 'documents'] loop
+  foreach t in array array['refuels', 'maintenance', 'expenses', 'odometer', 'maintenance_intervals', 'trips', 'parking', 'documents', 'files'] loop
     execute format('alter table public.%1$s add column if not exists server_at bigint not null default 0', t);
     execute format('drop trigger if exists %1$s_server_at on public.%1$s', t);
     execute format('create trigger %1$s_server_at before insert or update on public.%1$s for each row execute function public.touch_server_at()', t);
@@ -174,6 +186,7 @@ alter table public.maintenance_intervals enable row level security;
 alter table public.trips                 enable row level security;
 alter table public.parking               enable row level security;
 alter table public.documents             enable row level security;
+alter table public.files                 enable row level security;
 
 drop policy if exists garage_select on public.garages;
 drop policy if exists garage_insert on public.garages;
@@ -185,7 +198,7 @@ create policy garage_update on public.garages for update using (id = public.requ
 do $$
 declare t text;
 begin
-  foreach t in array array['refuels', 'maintenance', 'expenses', 'odometer', 'maintenance_intervals', 'trips', 'parking', 'documents'] loop
+  foreach t in array array['refuels', 'maintenance', 'expenses', 'odometer', 'maintenance_intervals', 'trips', 'parking', 'documents', 'files'] loop
     execute format('drop policy if exists %1$s_rw on public.%1$s', t);
     execute format(
       'create policy %1$s_rw on public.%1$s for all using (garage_id = public.request_garage()) with check (garage_id = public.request_garage())',
@@ -196,7 +209,7 @@ end $$;
 grant usage on schema public to anon;
 grant select, insert, update, delete on
   public.garages, public.refuels, public.maintenance, public.expenses, public.odometer, public.maintenance_intervals,
-  public.trips, public.parking, public.documents
+  public.trips, public.parking, public.documents, public.files
   to anon;
 
 -- ---------------------------------------------------------------------

@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** Estado del viaje en curso (lo lee la pantalla del modo viaje). */
+@kotlinx.serialization.Serializable
 data class LiveTrip(
     val startedAt: Long,
     val distanceM: Double = 0.0,
@@ -47,6 +48,22 @@ data class LiveTrip(
 
 object TripTracker {
     internal val live = MutableStateFlow<LiveTrip?>(null)
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    /**
+     * El viaje en curso se guarda en un archivo cada poco: si Android cierra la app a mitad de viaje,
+     * al volver el servicio sigue sumando desde ahí (o se puede terminar y guardar).
+     */
+    private fun file(ctx: Context) = java.io.File(ctx.filesDir, "viaje-en-curso.json")
+    internal fun save(ctx: Context, t: LiveTrip?) = runCatching {
+        if (t == null) file(ctx).delete() else file(ctx).writeText(json.encodeToString(LiveTrip.serializer(), t))
+    }
+    internal fun load(ctx: Context): LiveTrip? = runCatching {
+        file(ctx).takeIf { it.exists() }?.readText()?.let { json.decodeFromString(LiveTrip.serializer(), it) }
+    }.getOrNull()
+
+    /** Viaje que quedó a medias (la app se cerró y el servicio no sigue). */
+    fun interrupted(ctx: Context): LiveTrip? = if (live.value == null) load(ctx) else null
     val state: StateFlow<LiveTrip?> = live.asStateFlow()
     /** Resultado del último viaje terminado (para enseñarlo en la pantalla). */
     val finished = MutableStateFlow<TripEntity?>(null)
@@ -62,6 +79,7 @@ class TripService : Service(), LocationListener {
     @Inject lateinit var repo: GarageRepository
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var last: Location? = null
+    private var lastSaved = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -76,7 +94,11 @@ class TripService : Service(), LocationListener {
     @SuppressLint("MissingPermission")
     private fun startTrip() {
         ensureChannel(this)
-        if (TripTracker.live.value == null) TripTracker.live.value = LiveTrip(System.currentTimeMillis())
+        if (TripTracker.live.value == null) {
+            // Si había uno a medias (la app se cerró), se continúa; si no, uno nuevo.
+            TripTracker.live.value = TripTracker.load(this) ?: LiveTrip(System.currentTimeMillis())
+            TripTracker.save(this, TripTracker.live.value)
+        }
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(), type)
         if (!Locator.hasPermission(this)) return
@@ -107,6 +129,7 @@ class TripService : Service(), LocationListener {
             lastLat = loc.latitude, lastLng = loc.longitude,
         )
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+        if (loc.time - lastSaved > 10_000) { TripTracker.save(this, TripTracker.live.value); lastSaved = loc.time }
     }
 
     @Deprecated("Deprecated in Java")
@@ -114,7 +137,9 @@ class TripService : Service(), LocationListener {
 
     private fun stopTrip() {
         runCatching { getSystemService(LocationManager::class.java).removeUpdates(this) }
-        val t = TripTracker.live.value
+        // Terminar un viaje que quedó a medias: se toma del archivo.
+        val t = TripTracker.live.value ?: TripTracker.load(this)
+        TripTracker.save(this, null)
         TripTracker.live.value = null
         last = null
         if (t != null) {

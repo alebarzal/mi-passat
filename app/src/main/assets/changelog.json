@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.13.0",
+    "date": "28 nov 2026",
+    "changes": [
+      "Capó abierto: la cámara se aleja lo justo para que las tarjetas no tapen ninguna pieza",
+      "Al elegir el capó, las tarjetas y puntos del resto del coche se van enseguida (ya no se quedan flotando mientras se abre)",
+      "Guantera: aviso cuando un documento caduca en 30 días o ya ha caducado",
+      "Modo viaje: si Android cierra la app a mitad de viaje, puedes continuarlo o terminarlo sin perderlo",
+      "Widget: dónde está aparcado el coche o si hay un viaje en curso",
+      "Gasolineras: todos los combustibles, gasolinera favorita con histórico de precios y aviso cuando baja",
+      "Con Supabase, las fotos de tickets y los documentos de la guantera también se sincronizan"
+    ]
+  },
+  {
     "version": "0.12.1",
     "date": "28 nov 2026",
     "changes": [

@@ -62,6 +62,9 @@ data class WidgetData(
     val nextLabel: String?,
     val nextDetail: String?,
     val nextStatus: Status,
+    /** "Aparcado hace 2 h · planta -2" o "Viaje en curso", o null. */
+    val whereabouts: String? = null,
+    val onTrip: Boolean = false,
 )
 
 @EntryPoint
@@ -106,6 +109,13 @@ class MiPassatWidget : GlanceAppWidget() {
             nextLabel = next?.type?.label,
             nextDetail = next?.let(::remainingText),
             nextStatus = next?.status ?: Status.UNKNOWN,
+            whereabouts = when {
+                com.mipassat.app.feature.trip.TripTracker.state.value != null -> "Viaje en curso"
+                else -> withTimeoutOrNull(2_000) { repo.parking.first() }?.let { p ->
+                    "Aparcado ${com.mipassat.app.feature.trip.ago(p.parkedAt)}" + (p.note?.let { " · $it" } ?: "")
+                }
+            },
+            onTrip = com.mipassat.app.feature.trip.TripTracker.state.value != null,
         )
     }
 
@@ -200,6 +210,10 @@ private fun FuelBlock(data: WidgetData, modifier: GlanceModifier) {
             style = TextStyle(color = ColorProvider(fuelColor), fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1,
         )
         Text("${Format.km(data.km)} km", style = TextStyle(color = ColorProvider(Muted), fontSize = 11.sp), maxLines = 1)
+        // En el pequeño, también dónde está el coche (en el ancho va en la otra columna).
+        if (LocalSize.current.width < 250.dp) data.whereabouts?.let {
+            Text(it, style = TextStyle(color = ColorProvider(if (data.onTrip) Green else Muted), fontSize = 10.sp), maxLines = 1)
+        }
     }
 }
 
@@ -223,5 +237,9 @@ private fun MaintenanceBlock(data: WidgetData, modifier: GlanceModifier) {
             data.nextDetail ?: "Añade el último cambio de aceite en el Taller",
             style = TextStyle(color = ColorProvider(c), fontSize = 12.sp), maxLines = 2,
         )
+        data.whereabouts?.let {
+            Spacer(GlanceModifier.height(6.dp))
+            Text(it, style = TextStyle(color = ColorProvider(if (data.onTrip) Green else Muted), fontSize = 11.sp), maxLines = 1)
+        }
     }
 }

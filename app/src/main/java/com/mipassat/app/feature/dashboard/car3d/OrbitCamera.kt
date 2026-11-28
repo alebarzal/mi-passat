@@ -50,6 +50,31 @@ class OrbitCamera {
     data class Pose(val yaw: Float, val pitch: Float, val distance: Float, val target: FloatArray)
 
     companion object {
+        /**
+         * Distancia mínima (desde la de [base]) a la que todos los [points] caen en la franja central
+         * de la pantalla: |x| <= [halfFrac] de la mitad del ancho. [tanHalfH] = tan(FOV horizontal / 2).
+         * Sirve para que las piezas del vano queden entre las dos columnas de tarjetas.
+         */
+        fun fitDistance(base: Pose, points: List<FloatArray>, tanHalfH: Float, halfFrac: Float): Float {
+            var d = base.distance
+            while (d < 12f) {
+                val cp = cos(base.pitch)
+                val eye = floatArrayOf(base.target[0] + d * cp * sin(base.yaw), base.target[1] + d * sin(base.pitch), base.target[2] + d * cp * cos(base.yaw))
+                // Ejes de la cámara: adelante (al objetivo) y derecha (adelante × arriba).
+                val f = FloatArray(3) { base.target[it] - eye[it] }.let { v -> val l = kotlin.math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); FloatArray(3) { v[it] / l } }
+                val r = floatArrayOf(-f[2], 0f, f[0]).let { v -> val l = kotlin.math.sqrt(v[0] * v[0] + v[2] * v[2]); floatArrayOf(v[0] / l, 0f, v[2] / l) }
+                val fits = points.all { p ->
+                    val rel = FloatArray(3) { p[it] - eye[it] }
+                    val x = rel[0] * r[0] + rel[2] * r[2]
+                    val z = rel[0] * f[0] + rel[1] * f[1] + rel[2] * f[2]
+                    z > 0f && kotlin.math.abs(x / (z * tanHalfH)) <= halfFrac
+                }
+                if (fits) return d
+                d += 0.1f
+            }
+            return d
+        }
+
         /** Margen de giro con una zona enfocada: ±25° a los lados y ±11° arriba/abajo. */
         const val FOCUS_YAW = 0.44f
         const val FOCUS_PITCH = 0.2f

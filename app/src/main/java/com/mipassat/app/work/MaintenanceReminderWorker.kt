@@ -57,6 +57,26 @@ class MaintenanceReminderWorker @AssistedInject constructor(
             val title = if (st.status == Status.OVERDUE) "${st.type.label}: vencido" else "${st.type.label}: se acerca"
             if (notify(st.type.ordinal, title, remainingText(st))) edit.putString(key, signature)
         }
+        // Guantera: documentos que caducan en 30 días o ya han caducado (un aviso por estado y fecha).
+        val today = java.time.LocalDate.now().toEpochDay()
+        val docs = withTimeoutOrNull(10_000) { repo.documents.first() }.orEmpty()
+        for (d in docs) {
+            val key = "aviso_doc_${d.id}"
+            val exp = d.expiresOn
+            val days = exp?.let { it - today }
+            if (days == null || days > DOC_SOON_DAYS) { edit.remove(key); continue }
+            val state = if (days < 0) "vencido" else "pronto"
+            val signature = "$state|$exp"
+            if (prefs.getString(key, null) == signature) continue
+            val text = when {
+                days < 0 -> "Caducó el ${com.mipassat.app.core.util.Format.date(exp)}. Renuévalo y cambia el documento en la Guantera."
+                days == 0L -> "Caduca hoy."
+                else -> "Caduca en $days días (${com.mipassat.app.core.util.Format.date(exp)})."
+            }
+            if (notify(DOC_BASE + (d.id.hashCode() and 0xFFF), "${d.title}: ${if (days < 0) "caducado" else "caduca pronto"}", text)) {
+                edit.putString(key, signature)
+            }
+        }
         edit.apply()
         // El depósito estimado baja cada día: de paso, se redibuja el widget.
         com.mipassat.app.feature.widget.MiPassatWidget.refresh(applicationContext)
@@ -90,6 +110,9 @@ class MaintenanceReminderWorker @AssistedInject constructor(
         private const val PREFS = "avisos"
         const val CHANNEL = "mantenimiento"
         private const val NOTIFICATION_BASE = 1_000
+        /** Ids de los avisos de la guantera (no chocan con los de mantenimiento). */
+        private const val DOC_BASE = 20_000
+        private const val DOC_SOON_DAYS = 30L
 
         fun ensureChannel(ctx: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

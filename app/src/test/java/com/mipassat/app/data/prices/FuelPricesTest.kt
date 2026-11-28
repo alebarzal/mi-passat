@@ -22,6 +22,7 @@ class FuelPricesTest {
         assertEquals(1.839, s[0].diesel!!, 1e-6)
         assertEquals(1.579, s[0].gasoline95!!, 1e-6)
         assertNull(s[1].diesel)
+        assertEquals(1.904, s[0].prices[Fuel.DIESEL_PREMIUM]!!, 1e-6)
     }
 
     @Test fun provincias_cercanas() {
