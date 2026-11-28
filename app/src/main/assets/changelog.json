@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.6.1",
+    "date": "28 nov 2026",
+    "changes": [
+      "Nuevo tipo «Chequeos y controles» (diagnosis, controles de niveles...): cuenta en el gasto, sin intervalo ni avisos",
+      "Al importar facturas, los chequeos van en su propio registro en vez de sumarse al cambio de aceite"
+    ]
+  },
+  {
     "version": "0.6.0",
     "date": "28 nov 2026",
     "changes": [

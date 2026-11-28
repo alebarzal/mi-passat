@@ -29,6 +29,8 @@ enum class MaintenanceType(
     DISTRIBUCION("Correa de distribución", 210_000, 120, CarZone.ENGINE),
     REFRIGERANTE("Líquido refrigerante", null, 60, CarZone.ENGINE),
     REVISION("Revisión general", 30_000, 24, CarZone.GENERAL),
+    /** Diagnosis, chequeos y controles de niveles: cuentan en el gasto, sin intervalo ni avisos. */
+    CHEQUEOS("Chequeos y controles", null, null, CarZone.GENERAL),
     ITV("ITV", null, 12, CarZone.DOCUMENTS, byDueDate = true),
     SEGURO("Seguro", null, 12, CarZone.DOCUMENTS, byDueDate = true),
     IMPUESTO("Impuesto de circulación", null, 12, CarZone.DOCUMENTS, byDueDate = true);

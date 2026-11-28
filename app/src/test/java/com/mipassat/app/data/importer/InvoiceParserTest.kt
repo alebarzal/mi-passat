@@ -56,9 +56,11 @@ class InvoiceParserTest {
         assertNull(p.refuel)
     }
 
-    @Test fun norauto_un_registro_de_aceite_que_cuadra_con_el_total() {
+    @Test fun norauto_aceite_y_chequeos_por_separado_que_cuadran_con_el_total() {
         val p = InvoiceParser.parse(norauto)
-        assertEquals(listOf(MaintenanceType.ACEITE), p.records.map { it.type })
+        assertEquals(listOf(MaintenanceType.ACEITE, MaintenanceType.CHEQUEOS), p.records.map { it.type })
+        assertEquals(101.29, p.records[0].cost, 0.001)   // aceite, mano de obra, filtro y montaje
+        assertEquals(34.70, p.records[1].cost, 0.001)    // chequeo de centralitas y controles de nivel
         assertEquals(135.99, p.records.sumOf { it.cost }, 0.001)
         assertEquals(7, p.items.size)   // sin el envío SMS de 0 €
         // Los artículos ya suman el total: no hace falta ajustar nada.

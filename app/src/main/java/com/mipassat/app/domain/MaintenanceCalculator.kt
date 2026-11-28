@@ -52,6 +52,10 @@ object MaintenanceCalculator {
         if (last == null) {
             return MaintenanceStatus(type, null, intervalKm, intervalMonths, null, null, null, Status.UNKNOWN)
         }
+        // Sin intervalo (p. ej. chequeos y controles): solo se registra, sin barra ni avisos.
+        if (intervalKm == null && intervalMonths == null && last.dueDate == null) {
+            return MaintenanceStatus(type, last, null, null, null, null, null, Status.OK)
+        }
         val lastDate = LocalDate.ofEpochDay(last.date)
         // Fecha límite: la de vencimiento explícita (ITV, seguro) o último + intervalo en meses.
         val due: LocalDate? = last.dueDate?.let { LocalDate.ofEpochDay(it) }

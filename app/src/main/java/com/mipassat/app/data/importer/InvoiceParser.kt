@@ -62,6 +62,7 @@ object InvoiceParser {
         MaintenanceType.NEUMATICOS_DELANTEROS to Regex("neumatico|cubierta"),
         MaintenanceType.ACEITE to Regex("aceite|lubricante|\\b[05]w-?\\d{2}\\b|filtro (de )?aceite"),
         MaintenanceType.ITV to Regex("\\bitv\\b|inspeccion tecnica"),
+        MaintenanceType.CHEQUEOS to Regex("chequeo|control(es)? (de )?nivel|diagnos|revision de niveles|inspeccion visual"),
         MaintenanceType.REVISION to Regex("revision|mantenimiento (oficial|programado)"),
     )
 
