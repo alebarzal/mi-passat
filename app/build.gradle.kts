@@ -26,8 +26,8 @@ android {
         targetSdk = 35
         // Al publicar una versión: sube los dos, añade la entrada en assets/changelog.json
         // y crea la release vX.Y.Z en GitHub con el APK (ver README).
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
 
         buildConfigField("String", "SUPABASE_URL", "\"${prop("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_ANON_KEY", "\"${prop("SUPABASE_ANON_KEY")}\"")

@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.2.1",
+    "date": "28 nov 2026",
+    "changes": [
+      "Actualización de prueba para comprobar el aviso de versión nueva y la instalación desde la app"
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "28 nov 2026",
     "changes": [
