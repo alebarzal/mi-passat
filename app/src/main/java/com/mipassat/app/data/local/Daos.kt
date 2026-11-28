@@ -18,6 +18,9 @@ interface RefuelDao {
 
     @Query("SELECT * FROM refuels WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<RefuelEntity>
+
+    @Query("DELETE FROM refuels WHERE garageId = :garageId")
+    suspend fun deleteAll(garageId: String)
 }
 
 @Dao
@@ -38,6 +41,12 @@ interface MaintenanceDao {
     fun observeIntervals(garageId: String): Flow<List<MaintenanceIntervalEntity>>
 
     @Upsert suspend fun upsertInterval(item: MaintenanceIntervalEntity)
+
+    @Query("DELETE FROM maintenance WHERE garageId = :garageId")
+    suspend fun deleteAll(garageId: String)
+
+    @Query("DELETE FROM maintenance_intervals WHERE garageId = :garageId")
+    suspend fun deleteAllIntervals(garageId: String)
 }
 
 @Dao
@@ -53,6 +62,9 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expenses WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<ExpenseEntity>
+
+    @Query("DELETE FROM expenses WHERE garageId = :garageId")
+    suspend fun deleteAll(garageId: String)
 }
 
 @Dao
@@ -64,4 +76,7 @@ interface OdometerDao {
 
     @Query("SELECT * FROM odometer WHERE garageId = :garageId AND updatedAt > :since")
     suspend fun changedSince(garageId: String, since: Long): List<OdometerEntity>
+
+    @Query("DELETE FROM odometer WHERE garageId = :garageId")
+    suspend fun deleteAll(garageId: String)
 }

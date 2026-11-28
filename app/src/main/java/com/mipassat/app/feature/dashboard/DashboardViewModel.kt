@@ -55,7 +55,11 @@ class DashboardViewModel @Inject constructor(
     private var lastRefuelCount = -1
 
     init {
-        viewModelScope.launch { settings.ensureGarageId() }
+        viewModelScope.launch {
+            settings.ensureGarageId()
+            // Primera vez con esta versión y la app vacía: datos de ejemplo para verla llena.
+            if (settings.consumeDemoOffer() && repo.isEmpty()) repo.loadDemo()
+        }
     }
 
     val state: StateFlow<DashboardState> = combine(repo.data, focused, sweep) { data, f, s -> build(data, f, s) }

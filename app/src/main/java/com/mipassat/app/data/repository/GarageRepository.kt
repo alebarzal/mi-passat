@@ -8,7 +8,10 @@ import com.mipassat.app.data.local.OdometerEntity
 import com.mipassat.app.data.local.RefuelEntity
 import com.mipassat.app.data.settings.CarSettings
 import com.mipassat.app.data.settings.SettingsRepository
+import androidx.room.withTransaction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -89,4 +92,42 @@ class GarageRepository @Inject constructor(
         id = item.id.ifBlank { newId() }, garageId = garage(), updatedAt = now()))
 
     suspend fun deleteExpense(id: String) = db.expenseDao().markDeleted(id, now())
+
+    /** ¿Está el garaje vacío (sin mantenimientos, repostajes, gastos ni km)? */
+    suspend fun isEmpty(): Boolean {
+        val d = data.first()
+        return d.maintenance.isEmpty() && d.refuels.isEmpty() && d.expenses.isEmpty() && d.odometer.isEmpty()
+    }
+
+    /**
+     * Pone todo a cero: borra mantenimientos, intervalos, repostajes, gastos, km y el nivel del
+     * depósito de este garaje, y las fotos de tickets guardadas en el móvil. No se puede deshacer.
+     * (Borrado real: la sincronización con Supabase todavía no existe; cuando llegue, habrá que
+     * borrar también en el servidor.)
+     */
+    suspend fun resetAll(ticketsDir: File? = null) {
+        val g = garage()
+        db.withTransaction {
+            db.maintenanceDao().deleteAll(g)
+            db.maintenanceDao().deleteAllIntervals(g)
+            db.refuelDao().deleteAll(g)
+            db.expenseDao().deleteAll(g)
+            db.odometerDao().deleteAll(g)
+        }
+        settingsRepository.clearFuelAnchor()
+        ticketsDir?.listFiles()?.forEach { it.delete() }
+    }
+
+    /** Sustituye todo por los datos de ejemplo de [DemoData]. */
+    suspend fun loadDemo(ticketsDir: File? = null) {
+        resetAll(ticketsDir)
+        val g = garage()
+        val demo = DemoData.build(g, LocalDate.now(), now())
+        db.withTransaction {
+            db.maintenanceDao().upsertAll(demo.maintenance)
+            db.refuelDao().upsertAll(demo.refuels)
+            demo.expenses.forEach { db.expenseDao().upsert(it) }
+            demo.odometer.forEach { db.odometerDao().upsert(it) }
+        }
+    }
 }

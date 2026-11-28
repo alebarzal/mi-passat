@@ -46,6 +46,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val fuelAnchorDate = longPreferencesKey("fuel_anchor_date")
         val lastSeenVersion = longPreferencesKey("last_seen_version_code")
         val obdEnabled = booleanPreferencesKey("obd_enabled")
+        val demoOffered = booleanPreferencesKey("demo_offered")
+    }
+
+    /**
+     * true solo la primera vez que se llama: sirve para cargar los datos de ejemplo una única vez
+     * (si después se borra todo, no vuelven a aparecer solos).
+     */
+    suspend fun consumeDemoOffer(): Boolean {
+        if (context.dataStore.data.first()[Keys.demoOffered] == true) return false
+        context.dataStore.edit { it[Keys.demoOffered] = true }
+        return true
     }
 
     val settings: Flow<CarSettings> = context.dataStore.data.map { p ->
@@ -80,6 +91,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setFuelAnchor(level: Double, epochDay: Long) = context.dataStore.edit {
         it[Keys.fuelAnchorLevel] = level.coerceIn(0.0, 1.0)
         it[Keys.fuelAnchorDate] = epochDay
+    }
+
+    /** Olvida el nivel del depósito indicado a mano (al borrar todos los datos). */
+    suspend fun clearFuelAnchor() = context.dataStore.edit {
+        it.remove(Keys.fuelAnchorLevel)
+        it.remove(Keys.fuelAnchorDate)
     }
 
     suspend fun setLastSeenVersion(code: Long) = context.dataStore.edit { it[Keys.lastSeenVersion] = code }

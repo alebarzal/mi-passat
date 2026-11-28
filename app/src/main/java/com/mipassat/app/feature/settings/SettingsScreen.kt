@@ -10,8 +10,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import android.content.Context
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.io.File
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,7 +60,23 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val repo: GarageRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
+    private val tickets get() = File(context.filesDir, "tickets")
+
+    /** Mensaje tras cargar o borrar los datos. */
+    val dataMessage = MutableStateFlow<String?>(null)
+
+    fun loadDemo() = viewModelScope.launch {
+        repo.loadDemo(tickets)
+        dataMessage.value = "Datos de ejemplo cargados."
+    }
+
+    fun resetAll() = viewModelScope.launch {
+        repo.resetAll(tickets)
+        dataMessage.value = "Todo a cero: no queda ningún dato del coche."
+    }
+
     val state: StateFlow<CarSettings?> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val km: StateFlow<Int?> = repo.currentKm.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -61,6 +84,49 @@ class SettingsViewModel @Inject constructor(
     fun setTank(l: Double) = viewModelScope.launch { settings.setTankCapacity(l) }
     fun setKm(km: Int) = viewModelScope.launch { repo.setOdometer(km) }
     fun setFuelLevel(level: Float) = viewModelScope.launch { settings.setFuelAnchor(level.toDouble(), LocalDate.now().toEpochDay()) }
+}
+
+/** Datos de ejemplo y borrado total, cada uno con confirmación. */
+@Composable
+private fun DataCard(vm: SettingsViewModel) {
+    val message by vm.dataMessage.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf<String?>(null) }   // "demo" o "reset"
+    GlassCard(accent = Hud.Red) {
+        HudLabel("Datos")
+        Text(
+            "Carga datos de ejemplo para ver la app llena, o pon todo a cero para empezar con los tuyos.",
+            color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { confirm = "demo" }) { Text("Cargar ejemplo", color = Hud.Cyan) }
+            Button(
+                onClick = { confirm = "reset" },
+                colors = ButtonDefaults.buttonColors(containerColor = Hud.Red, contentColor = Hud.Background),
+            ) { Text("Borrar todo") }
+        }
+        message?.let { Text(it, color = Hud.Green, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    confirm?.let { what ->
+        val reset = what == "reset"
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            containerColor = Hud.BackgroundTop,
+            title = { Text(if (reset) "¿Borrar todos los datos?" else "¿Cargar datos de ejemplo?") },
+            text = {
+                Text(
+                    if (reset) "Se borran todos los mantenimientos, repostajes, gastos, kilómetros, intervalos, el nivel del depósito y las fotos de tickets. No se puede deshacer."
+                    else "Se sustituyen los datos actuales por los de ejemplo (un Passat con 148.500 km). Lo que tengas ahora se borra.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { if (reset) vm.resetAll() else vm.loadDemo(); confirm = null }) {
+                    Text(if (reset) "Borrar todo" else "Cargar", color = if (reset) Hud.Red else Hud.Cyan)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancelar", color = Hud.TextMuted) } },
+        )
+    }
 }
 
 /** Ajustes básicos (fase 1). La sincronización y el código para compartir llegan con Supabase. */
@@ -126,6 +192,8 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             Text("Identificador: ${settings.garageId.take(8)}…", color = Hud.Text, style = MaterialTheme.typography.bodyMedium)
             Text("Compartir con tu pareja y sincronizar con Supabase llega en una fase próxima.", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
         }
+
+        DataCard(vm)
 
         UpdateSettingsCard()
 

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.2.6",
+    "date": "28 nov 2026",
+    "changes": [
+      "Datos de ejemplo (148.500 km, mantenimientos, seis meses de repostajes y gastos) para ver la app llena; se cargan solos si está vacía",
+      "Ajustes > Datos: botones para cargar el ejemplo y para borrarlo todo (con confirmación)"
+    ]
+  },
+  {
     "version": "0.2.5",
     "date": "28 nov 2026",
     "changes": [
