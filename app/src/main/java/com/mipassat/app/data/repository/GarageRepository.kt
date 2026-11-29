@@ -37,7 +37,12 @@ data class GarageData(
     val intervals: List<MaintenanceIntervalEntity>,
     val expenses: List<ExpenseEntity>,
     val odometer: List<OdometerEntity>,
+    /** Viajes (Bluetooth + GPS o modo viaje): el modelo de combustible baja el depósito con sus km. */
+    val trips: List<TripEntity> = emptyList(),
 ) {
+    /** Km por día de los viajes terminados, para [com.mipassat.app.domain.FuelModel]. */
+    val drives get() = com.mipassat.app.domain.FuelModel.driveDays(trips)
+
     /** Km actuales: la lectura más alta entre cuentakilómetros, repostajes y mantenimientos. */
     val currentKm: Int?
         get() = listOfNotNull(
@@ -63,12 +68,15 @@ class GarageRepository @Inject constructor(
         .flatMapLatest { s ->
             val g = s.garageId
             combine(
-                db.refuelDao().observe(g),
-                db.maintenanceDao().observe(g),
-                db.maintenanceDao().observeIntervals(g),
-                db.expenseDao().observe(g),
-                db.odometerDao().observe(g),
-            ) { r, m, i, e, o -> GarageData(s, r, m, i, e, o) }
+                combine(
+                    db.refuelDao().observe(g),
+                    db.maintenanceDao().observe(g),
+                    db.maintenanceDao().observeIntervals(g),
+                    db.expenseDao().observe(g),
+                    db.odometerDao().observe(g),
+                ) { r, m, i, e, o -> GarageData(s, r, m, i, e, o) },
+                db.tripDao().observe(g),
+            ) { d, t -> d.copy(trips = t) }
         }
 
     val currentKm: Flow<Int?> = data.map { it.currentKm }.distinctUntilChanged()

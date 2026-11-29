@@ -126,7 +126,8 @@ Para retocar el modelo aproximado: edita `tools/passat-model/generate.mjs` y mí
 
 `domain/FuelModel.kt` estima el combustible día a día:
 
-- Consumo diario: los litros de cada repostaje divididos entre los días desde el anterior, combinados con una media móvil ponderada (cada dato anterior pesa un 25 % menos).
+- **Con viajes medidos** (Bluetooth del coche elegido en *Viajes*): al conectarse el Bluetooth, `CarBluetoothReceiver` arranca `TripService`, que mide los km con el GPS. Al desconectarse, el coche queda aparcado en el último punto del GPS, se deja de medir y, si no vuelve a conectarse en 3 minutos, el viaje se cierra. El depósito baja cada día *km del día × L/100 km*. Los L/100 km se calibran con los repostajes (litros que entran / km medidos desde el anterior, ponderado): si algún trayecto no se mide, el calibrado sube y lo compensa. Con más de 10 días sin viajes medidos se vuelve a la media diaria. Sin permiso de ubicación «todo el tiempo» solo se guardan salida y llegada, y los km se estiman en línea recta × 1,3.
+- Sin viajes: consumo diario con los litros de cada repostaje divididos entre los días desde el anterior, combinados con una media móvil ponderada (cada dato anterior pesa un 25 % menos).
 - El nivel parte del valor que indiques en Ajustes, o del primer repostaje. Un depósito lleno lo devuelve a la capacidad (70 L por defecto).
 - El L/100 km se mide entre dos llenados con km anotados. Hasta entonces se usa 5,6 (diésel) o 7,2 (gasolina) para la autonomía.
 

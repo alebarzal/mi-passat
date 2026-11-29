@@ -45,6 +45,7 @@ class FuelViewModel @Inject constructor(private val repo: GarageRepository) : Vi
             anchorDay = d.settings.fuelAnchorDate,
             today = today.toEpochDay(),
             defaultLitersPer100 = if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2,
+            drives = d.drives,
         )
         FuelUi(
             refuels = d.refuels.sortedWith(compareByDescending<RefuelEntity> { it.date }.thenByDescending { it.updatedAt }),

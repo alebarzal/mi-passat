@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.14.0",
+    "date": "29 nov 2026",
+    "changes": [
+      "El gasóleo se calcula con los viajes: al conectarse el Bluetooth del coche se enciende el GPS y mide los km hasta que lo aparcas",
+      "Al apagar el coche se guarda el aparcamiento en el último punto del GPS; si vuelves a arrancar en menos de 3 minutos sigue el mismo viaje",
+      "El depósito estimado baja con los km de cada día y el consumo se ajusta solo con tus repostajes (también cuenta los trayectos que no se hayan medido)",
+      "Cada viaje enseña los litros y euros gastados, y Combustible tus km diarios de media"
+    ]
+  },
+  {
     "version": "0.13.2",
     "date": "28 nov 2026",
     "changes": [

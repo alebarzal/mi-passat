@@ -92,8 +92,10 @@ class TripViewModel @Inject constructor(
         val est = FuelModel.estimate(
             d.refuels, d.settings.tankCapacityL, d.settings.fuelAnchorLevel, d.settings.fuelAnchorDate,
             LocalDate.now().toEpochDay(), if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2,
+            drives = d.drives,
         )
-        TripUi(t, p, est.litersPer100Km ?: if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2, est.avgPricePerLiter, d.settings.carBtName, d.settings.carBtAddress)
+        // El gasto de cada viaje usa el mismo consumo con el que baja el depósito.
+        TripUi(t, p, est.tripLitersPer100, est.avgPricePerLiter, d.settings.carBtName, d.settings.carBtAddress)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripUi())
 
     val message = MutableStateFlow<Pair<String, Boolean>?>(null)
@@ -239,7 +241,18 @@ fun TripScreen(onBack: () -> Unit, vm: TripViewModel = hiltViewModel()) {
                             ui.pricePerLiter?.let { Text("~${Format.eur(liters * it)}", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall) }
                         }
                     }
-                    if (!t.hasFix) Text("Buscando señal GPS…", color = Hud.Amber, style = MaterialTheme.typography.bodySmall)
+                    when {
+                        t.parkedAt != null -> Text(
+                            "Coche aparcado (Bluetooth desconectado). Si no vuelves a arrancar en " +
+                                "${((t.parkedAt + TripService.PARK_GRACE_MS - now) / 1000).coerceAtLeast(0)} s, se guarda el viaje.",
+                            color = Hud.Amber, style = MaterialTheme.typography.bodySmall,
+                        )
+                        !t.hasFix -> Text("Buscando señal GPS…", color = Hud.Amber, style = MaterialTheme.typography.bodySmall)
+                        t.source == "BLUETOOTH" -> Text(
+                            "Empezado al conectar el Bluetooth del coche: termina solo al aparcar.",
+                            color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                     Button(
                         onClick = { TripService.stop(context) },
                         colors = ButtonDefaults.buttonColors(containerColor = Hud.Green, contentColor = Hud.Background),
@@ -290,7 +303,7 @@ fun TripScreen(onBack: () -> Unit, vm: TripViewModel = hiltViewModel()) {
             GlassCard {
                 HudLabel("Bluetooth del coche")
                 Text(
-                    "Elige el Bluetooth del Passat: al conectarse empieza un viaje y al apagar el coche se guarda dónde lo has dejado, sin abrir la app.",
+                    "Elige el Bluetooth del Passat: al conectarse se enciende el GPS y mide el viaje, y al apagar el coche se guarda dónde lo has dejado, sin abrir la app. Con esos km se calcula el gasóleo gastado y baja el depósito.",
                     color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,
                 )
                 Text(ui.carBtName?.let { "Coche: $it" } ?: "Sin elegir", color = Hud.Text, style = MaterialTheme.typography.bodyMedium)
@@ -328,6 +341,7 @@ fun TripScreen(onBack: () -> Unit, vm: TripViewModel = hiltViewModel()) {
                                 t.endedAt?.let { duration(it - t.startedAt) } ?: "en curso",
                                 t.distanceKm?.let { "${Format.one(it)} km" },
                                 t.distanceKm?.let { "~${Format.one(it * ui.litersPer100 / 100)} L" },
+                                t.distanceKm?.let { km -> ui.pricePerLiter?.let { "~${Format.eur(km * ui.litersPer100 / 100 * it)}" } },
                                 if (t.source == "BLUETOOTH") "Bluetooth" else "GPS",
                             ).joinToString(" · "),
                             color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall,

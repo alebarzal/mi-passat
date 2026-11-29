@@ -97,6 +97,7 @@ class MiPassatWidget : GlanceAppWidget() {
             refuels = d.refuels, capacityL = d.settings.tankCapacityL,
             anchorLevel = d.settings.fuelAnchorLevel, anchorDay = d.settings.fuelAnchorDate,
             today = today.toEpochDay(), defaultLitersPer100 = if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2,
+            drives = d.drives,
         )
         val next = MaintenanceCalculator.compute(d.maintenance, d.intervals, d.currentKm, today)
             .filter { it.progress != null }.maxByOrNull { it.progress!! }

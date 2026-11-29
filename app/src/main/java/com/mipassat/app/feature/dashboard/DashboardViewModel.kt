@@ -105,6 +105,7 @@ class DashboardViewModel @Inject constructor(
             anchorDay = d.settings.fuelAnchorDate,
             today = today.toEpochDay(),
             defaultLitersPer100 = defaultL100,
+            drives = d.drives,
         )
         val statuses = MaintenanceCalculator.compute(d.maintenance, d.intervals, km, today)
         val next = statuses.filter { it.progress != null }.maxByOrNull { it.progress!! }

@@ -236,10 +236,15 @@ private fun StatsTab(data: FuelUi) {
         item {
             GlassCard(Modifier.fillMaxWidth(), accent = Hud.Amber) {
                 HudLabel("Depósito estimado día a día")
-                Text("Últimos 90 días · baja con el consumo diario aprendido y sube en cada repostaje", style = MaterialTheme.typography.bodySmall, color = Hud.TextMuted)
+                Text(
+                    if (est.fromTrips) "Últimos 90 días · baja con los km de cada viaje (Bluetooth + GPS) a ${Format.one(est.tripLitersPer100)} L/100 km y sube en cada repostaje"
+                    else "Últimos 90 días · baja con el consumo diario aprendido y sube en cada repostaje",
+                    style = MaterialTheme.typography.bodySmall, color = Hud.TextMuted,
+                )
                 TankCurveChart(est.curve, est.capacityL)
                 Text(
                     listOfNotNull(
+                        est.kmPerDay?.let { "~${Format.one(it)} km/día" },
                         "Consumo diario ~${Format.one(est.litersPerDay)} L",
                         est.nextRefuelDay?.let { "repostar ~${Format.date(it)}" },
                     ).joinToString(" · "),
