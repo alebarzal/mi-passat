@@ -56,7 +56,13 @@ data class CarSettings(
     val favStationLng: Double? = null,
     /** Combustible elegido en Gasolineras ([com.mipassat.app.data.prices.Fuel]); null = el del coche. */
     val stationsFuel: String? = null,
-)
+    /** Consumo medio que marca el coche (leído de una foto del cuadro) y día de la foto. */
+    val dashboardPer100: Double? = null,
+    val dashboardDate: Long? = null,
+) {
+    /** L/100 km de partida: el del cuadro si se ha leído; si no, uno típico del combustible. */
+    val defaultLitersPer100: Double get() = dashboardPer100 ?: if (fuelType == FuelType.DIESEL) 5.6 else 7.2
+}
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
@@ -88,6 +94,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val favStationLat = doublePreferencesKey("fav_station_lat")
         val favStationLng = doublePreferencesKey("fav_station_lng")
         val stationsFuel = stringPreferencesKey("stations_fuel")
+        val dashboardPer100 = doublePreferencesKey("dashboard_per100")
+        val dashboardDate = longPreferencesKey("dashboard_date")
     }
 
     /**
@@ -126,6 +134,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             favStationLat = p[Keys.favStationLat],
             favStationLng = p[Keys.favStationLng],
             stationsFuel = p[Keys.stationsFuel],
+            dashboardPer100 = p[Keys.dashboardPer100],
+            dashboardDate = p[Keys.dashboardDate],
         )
     }
 
@@ -154,6 +164,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun clearFuelAnchor() = context.dataStore.edit {
         it.remove(Keys.fuelAnchorLevel)
         it.remove(Keys.fuelAnchorDate)
+        it.remove(Keys.dashboardPer100)
+        it.remove(Keys.dashboardDate)
+    }
+
+    /** Consumo medio leído en la foto del cuadro. */
+    suspend fun setDashboardPer100(per100: Double, epochDay: Long) = context.dataStore.edit {
+        it[Keys.dashboardPer100] = per100
+        it[Keys.dashboardDate] = epochDay
     }
 
     suspend fun setLastSeenVersion(code: Long) = context.dataStore.edit { it[Keys.lastSeenVersion] = code }

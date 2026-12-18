@@ -91,8 +91,8 @@ class TripViewModel @Inject constructor(
     val ui = combine(repo.trips, repo.parking, repo.data) { t, p, d ->
         val est = FuelModel.estimate(
             d.refuels, d.settings.tankCapacityL, d.settings.fuelAnchorLevel, d.settings.fuelAnchorDate,
-            LocalDate.now().toEpochDay(), if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2,
-            drives = d.drives,
+            LocalDate.now().toEpochDay(), d.settings.defaultLitersPer100,
+            drives = d.drives, dashboardPer100 = d.settings.dashboardPer100,
         )
         // El gasto de cada viaje usa el mismo consumo con el que baja el depósito.
         TripUi(t, p, est.tripLitersPer100, est.avgPricePerLiter, d.settings.carBtName, d.settings.carBtAddress)

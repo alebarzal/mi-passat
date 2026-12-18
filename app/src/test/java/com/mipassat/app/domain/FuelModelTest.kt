@@ -42,4 +42,12 @@ class FuelModelTest {
         val e = FuelModel.estimate(listOf(refuel(0, 70.0)), 70.0, null, null, 40, 5.6, drives = drives)
         assertFalse(e.fromTrips)
     }
+
+    @Test fun el_consumo_del_cuadro_manda_en_la_autonomia() {
+        // Ancla al 50 % de 60 L hoy y el cuadro marca 5,0 L/100 km: 30 L dan 600 km.
+        val e = FuelModel.estimate(emptyList(), 60.0, 0.5, 100, 100, 5.6, dashboardPer100 = 5.0)
+        assertEquals(30.0, e.litersNow!!, 1e-9)
+        assertEquals(600, e.rangeKm)
+        assertEquals(5.0, e.tripLitersPer100, 1e-9)
+    }
 }

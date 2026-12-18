@@ -18,8 +18,10 @@ sceneview = "2.3.0"
 junit = "4.13.2"
 pdfbox = "2.0.27.0"
 glance = "1.1.1"
+mlkitText = "16.0.1"
 
 [libraries]
+mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 documentfile = { module = "androidx.documentfile:documentfile", version = "1.0.1" }
 pdfbox-android = { module = "com.tom-roush:pdfbox-android", version.ref = "pdfbox" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
