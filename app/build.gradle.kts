@@ -26,8 +26,8 @@ android {
         targetSdk = 35
         // Al publicar una versión: sube los dos, añade la entrada en assets/changelog.json
         // y crea la release vX.Y.Z en GitHub con el APK (ver README).
-        versionCode = 28
-        versionName = "0.14.0"
+        versionCode = 30
+        versionName = "0.15.0"
 
         // Solo móviles de 64 bits (todos los actuales): el APK baja de ~57 MB a menos de la mitad,
         // porque las librerías nativas de Filament no se incluyen para 4 arquitecturas.
@@ -116,6 +116,9 @@ dependencies {
     implementation(libs.pdfbox.android)
     // Copia de seguridad automática en una carpeta elegida por el usuario.
     implementation(libs.documentfile)
+
+    // Leer la foto del cuadro en el móvil (OCR sin conexión, el modelo va dentro del APK).
+    implementation(libs.mlkit.text)
 
     testImplementation(libs.junit)
     // Solo para probar el lector con facturas reales en el ordenador (PdfBox de escritorio, misma base que el de Android).

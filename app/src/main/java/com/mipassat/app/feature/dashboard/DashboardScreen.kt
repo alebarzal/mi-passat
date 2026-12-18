@@ -166,6 +166,7 @@ fun DashboardScreen(
                         Text("Buscar la gasolinera más barata cerca", color = Hud.Amber)
                     }
                 }
+                DashboardPhotoActions()
             }
 
             com.mipassat.app.feature.trip.ParkingSummaryCard(onOpen = { onOpenRoute("viajes") })

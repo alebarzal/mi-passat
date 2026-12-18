@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.15.0",
+    "date": "18 dic 2026",
+    "changes": [
+      "Ajusta el depósito con una foto del cuadro: haz la foto o súbela desde Inicio y la app lee los km, el consumo medio y la autonomía (en el móvil, la foto no se guarda ni se envía)",
+      "Antes de ajustar puedes revisar y corregir lo leído, o usar la aguja del depósito",
+      "Con el consumo del coche el depósito baja y la autonomía se calcula igual que en el ordenador de a bordo",
+      "Los km de la foto actualizan el cuentakilómetros"
+    ]
+  },
+  {
     "version": "0.14.0",
     "date": "29 nov 2026",
     "changes": [

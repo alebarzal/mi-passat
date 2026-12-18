@@ -97,7 +97,7 @@ class DashboardViewModel @Inject constructor(
     private fun build(d: GarageData, f: Hotspot?, s: Int, p: EnginePart?): DashboardState {
         val today = LocalDate.now()
         val km = d.currentKm
-        val defaultL100 = if (d.settings.fuelType == FuelType.DIESEL) 5.6 else 7.2
+        val defaultL100 = d.settings.defaultLitersPer100
         val fuel = FuelModel.estimate(
             refuels = d.refuels,
             capacityL = d.settings.tankCapacityL,
@@ -106,6 +106,7 @@ class DashboardViewModel @Inject constructor(
             today = today.toEpochDay(),
             defaultLitersPer100 = defaultL100,
             drives = d.drives,
+            dashboardPer100 = d.settings.dashboardPer100,
         )
         val statuses = MaintenanceCalculator.compute(d.maintenance, d.intervals, km, today)
         val next = statuses.filter { it.progress != null }.maxByOrNull { it.progress!! }

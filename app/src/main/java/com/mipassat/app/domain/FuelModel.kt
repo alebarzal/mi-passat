@@ -80,6 +80,11 @@ object FuelModel {
         defaultLitersPer100: Double,
         defaultLitersPerDay: Double = 1.8,
         drives: List<DriveDay> = emptyList(),
+        /**
+         * Consumo medio que marca el coche (foto del cuadro). Si está, manda sobre lo calculado:
+         * con él baja el depósito por km y se da la autonomía, igual que hace el ordenador de a bordo.
+         */
+        dashboardPer100: Double? = null,
     ): FuelEstimate {
         val sorted = refuels.sortedWith(compareBy({ it.date }, { it.updatedAt }))
         val priced = sorted.filter { (it.liters ?: 0.0) > 0 && it.total > 0 }
@@ -128,7 +133,7 @@ object FuelModel {
             }
             (l / k * 100).takeIf { it in 2.0..40.0 }
         }
-        val tripPer100 = calibrated ?: litersPer100 ?: defaultLitersPer100
+        val tripPer100 = dashboardPer100 ?: calibrated ?: litersPer100 ?: defaultLitersPer100
 
         // Previsión: km diarios de las últimas 4 semanas (si hay al menos una de viajes medidos).
         val fromTrips = tracked(today)
@@ -164,7 +169,7 @@ object FuelModel {
             liters = level
         }
 
-        val l100 = litersPer100 ?: calibrated ?: defaultLitersPer100
+        val l100 = dashboardPer100 ?: litersPer100 ?: calibrated ?: defaultLitersPer100
         val range = liters?.let { (it / l100 * 100).toInt() }
         val nextDay = liters?.takeIf { litersPerDay > 0.05 }?.let { today + ((it - capacityL * RESERVE).coerceAtLeast(0.0) / litersPerDay).toLong() }
         val gaps = sorted.zipWithNext().map { (a, b) -> (b.date - a.date).toDouble() }.filter { it >= 1 }
@@ -174,7 +179,7 @@ object FuelModel {
             litersNow = liters,
             levelNow = liters?.let { (it / capacityL).coerceIn(0.0, 1.0) },
             litersPerDay = litersPerDay,
-            litersPer100Km = litersPer100 ?: calibrated,
+            litersPer100Km = litersPer100 ?: calibrated ?: dashboardPer100,
             rangeKm = range,
             nextRefuelDay = nextDay,
             avgDaysBetweenRefuels = weighted(gaps),

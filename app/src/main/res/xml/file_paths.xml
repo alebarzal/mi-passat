@@ -6,4 +6,6 @@
 <paths>
     <cache-path name="updates" path="updates/" />
     <files-path name="guantera" path="guantera/" />
+    <!-- Foto del cuadro para ajustar el depósito: se lee y se borra. -->
+    <cache-path name="cuadro" path="cuadro/" />
 </paths>
