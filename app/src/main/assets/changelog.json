@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.14.1",
+    "date": "18 dic 2026",
+    "changes": [
+      "Gasolineras automáticas como Low Cost: si el banco avisa de una preautorización (p. ej. 100 €), el repostaje ya no se queda con ese importe",
+      "Al contestar la notificación puedes escribir litros y euros («32,5 47,40»); con solo los litros, el total se estima con tu último precio por litro",
+      "Si no hay forma de estimarlo, el repostaje queda pendiente para que pongas el importe real en Combustible",
+      "Al importar el extracto, el cargo ya liquidado corrige el repostaje guardado en vez de duplicarlo"
+    ]
+  },
+  {
     "version": "0.14.0",
     "date": "29 nov 2026",
     "changes": [

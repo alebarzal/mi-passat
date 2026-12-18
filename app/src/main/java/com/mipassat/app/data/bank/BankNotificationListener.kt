@@ -20,8 +20,13 @@ import androidx.core.content.ContextCompat
 import com.mipassat.app.MainActivity
 import com.mipassat.app.R
 import com.mipassat.app.core.util.Format
+import com.mipassat.app.data.prices.Fuel
+import com.mipassat.app.data.prices.PriceHistory
 import com.mipassat.app.data.repository.GarageRepository
+import com.mipassat.app.data.repository.RefuelCompletion
+import com.mipassat.app.data.settings.FuelType
 import com.mipassat.app.data.settings.SettingsRepository
+import com.mipassat.app.domain.Preauthorization
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -100,10 +105,18 @@ class BankNotificationListener : NotificationListenerService() {
                 .setContentIntent(open)
                 .setAutoCancel(true)
             if (m.kind == BankKind.FUEL) {
+                val preauth = Preauthorization.looksLikePreauth(m.amount)
+                val text = if (preauth) {
+                    "Parece una preautorización: el banco retiene ${Format.eur(m.amount)} y luego cobra lo echado. " +
+                        "Escribe litros y euros, p. ej. «32,5 47,40» (si solo pones litros, lo estimo con tu último precio)."
+                } else {
+                    "¿Cuántos litros has echado? Contesta aquí mismo (puedes añadir los euros: «32,5 47,40»)."
+                }
                 b.setContentTitle("Repostaje en ${m.merchant}: ${Format.eur(m.amount)}")
-                    .setContentText("¿Cuántos litros has echado? Contesta aquí mismo.")
-                    .addAction(litersAction(ctx, id, full = true, "Litros (lleno)"))
-                    .addAction(litersAction(ctx, id, full = false, "Litros (parcial)"))
+                    .setContentText(text)
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                    .addAction(litersAction(ctx, id, full = true, "Litros (lleno)", preauth))
+                    .addAction(litersAction(ctx, id, full = false, "Litros (parcial)", preauth))
             } else {
                 b.setContentTitle("${m.kind.label} guardado: ${Format.eur(m.amount)}")
                     .setContentText("${m.merchant}. Puedes cambiarlo en Combustible > Gastos.")
@@ -111,7 +124,7 @@ class BankNotificationListener : NotificationListenerService() {
             runCatching { NotificationManagerCompat.from(ctx).notify(notificationId(id), b.build()) }
         }
 
-        private fun litersAction(ctx: Context, id: String, full: Boolean, label: String): NotificationCompat.Action {
+        private fun litersAction(ctx: Context, id: String, full: Boolean, label: String, preauth: Boolean): NotificationCompat.Action {
             val intent = Intent(ctx, LitersReplyReceiver::class.java).setAction(ACTION_LITERS)
                 .putExtra(EXTRA_ID, id).putExtra(EXTRA_FULL, full)
             val pi = PendingIntent.getBroadcast(
@@ -119,18 +132,20 @@ class BankNotificationListener : NotificationListenerService() {
                 // La respuesta escrita llega en el intent: tiene que ser mutable.
                 PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            val input = RemoteInput.Builder(KEY_LITERS).setLabel("Litros, p. ej. 45,3").build()
+            val hint = if (preauth) "Litros y €, p. ej. 32,5 47,40" else "Litros, p. ej. 45,3 (y € si quieres)"
+            val input = RemoteInput.Builder(KEY_LITERS).setLabel(hint).build()
             return NotificationCompat.Action.Builder(R.drawable.ic_launcher_foreground, label, pi)
                 .addRemoteInput(input).setAllowGeneratedReplies(false).build()
         }
 
-        fun notifySaved(ctx: Context, id: String, text: String) {
+        fun notifySaved(ctx: Context, id: String, text: String, title: String = "Repostaje completado", timeoutMs: Long = 6_000) {
             if (!canNotify(ctx)) return
             val n = NotificationCompat.Builder(ctx, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_foreground)
-                .setContentTitle("Repostaje completado")
+                .setContentTitle(title)
                 .setContentText(text)
-                .setTimeoutAfter(6_000)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setTimeoutAfter(timeoutMs)
                 .setAutoCancel(true)
                 .build()
             runCatching { NotificationManagerCompat.from(ctx).notify(notificationId(id), n) }
@@ -142,26 +157,52 @@ class BankNotificationListener : NotificationListenerService() {
 @AndroidEntryPoint
 class LitersReplyReceiver : BroadcastReceiver() {
     @Inject lateinit var repo: GarageRepository
+    @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var history: PriceHistory
 
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getStringExtra(BankNotificationListener.EXTRA_ID) ?: return
         val full = intent.getBooleanExtra(BankNotificationListener.EXTRA_FULL, false)
         val typed = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(BankNotificationListener.KEY_LITERS)?.toString()
-        val liters = typed?.replace(',', '.')?.filter { it.isDigit() || it == '.' }?.toDoubleOrNull()?.takeIf { it in 1.0..150.0 }
+        val reply = Preauthorization.parseReply(typed)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (liters == null) {
+                if (reply == null) {
                     BankNotificationListener.notifySaved(context, id, "No he entendido «${typed ?: ""}». Ábrelo en Combustible para poner los litros.")
                 } else {
-                    repo.completeRefuel(id, liters, full)
-                    val r = repo.refuel(id)
-                    val price = r?.pricePerLiter?.let { " · " + String.format(java.util.Locale.forLanguageTag("es-ES"), "%.3f €/L", it) } ?: ""
-                    BankNotificationListener.notifySaved(context, id, "${Format.one(liters)} L${if (full) " (lleno)" else ""}$price")
+                    val (liters, paid) = reply
+                    val c = repo.completeRefuel(id, liters, full, paid, fallbackPrice())
+                    if (c != null) {
+                        val (title, text) = summary(c, liters, full)
+                        BankNotificationListener.notifySaved(context, id, text, title, 12_000)
+                    }
                 }
             } finally {
                 pending.finish()
             }
         }
+    }
+
+    /** Precio del día en el histórico (favorita o mínimo de la zona) por si no hay repostajes recientes. */
+    private suspend fun fallbackPrice(): Double? = runCatching {
+        val fuel = if (settings.settings.first().fuelType == FuelType.DIESEL) Fuel.DIESEL else Fuel.G95
+        history.days(fuel).lastOrNull { it.favorite != null || it.areaMin != null }?.let { it.favorite ?: it.areaMin }
+    }.getOrNull()
+
+    private fun summary(c: RefuelCompletion, liters: Double, full: Boolean): Pair<String, String> {
+        val es = java.util.Locale.forLanguageTag("es-ES")
+        val head = "${Format.one(liters)} L${if (full) " (lleno)" else ""}"
+        val s = c.settlement
+            ?: return "Falta el importe real" to
+                "$head. El banco retuvo ${Format.eur(c.charged)} y no tengo un precio para estimarlo: pon el importe en Combustible."
+        val price = c.refuel.pricePerLiter?.let { " · " + String.format(es, "%.3f €/L", it) } ?: ""
+        val total = when {
+            s.estimated -> " · total ${Format.eur(s.total)} estimado (el banco retuvo ${Format.eur(s.preauth ?: c.charged)}; corrígelo en Combustible si no cuadra)"
+            s.preauth != null -> " · total ${Format.eur(s.total)} (el banco retuvo ${Format.eur(s.preauth)})"
+            s.adjusted -> " · total ${Format.eur(s.total)}"
+            else -> ""
+        }
+        return "Repostaje completado" to "$head$price$total"
     }
 }

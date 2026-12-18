@@ -96,8 +96,19 @@ class BankViewModel @Inject constructor(
         runCatching { readText(uri) }
             .map { BankParser.parseStatement(it) }
             .onSuccess { moves ->
-                if (moves.isEmpty()) message.value = "No he encontrado repostajes, parkings ni peajes en ese extracto." to true
-                else rows.value = moves.map { StatementRow(it, repo.alreadyRecorded(it)) }
+                if (moves.isEmpty()) {
+                    message.value = "No he encontrado repostajes, parkings ni peajes en ese extracto." to true
+                    return@onSuccess
+                }
+                // Cargos liquidados de repostajes avisados con una preautorización (p. ej. 100 € → 12,76 €):
+                // se corrige el repostaje guardado en vez de duplicarlo.
+                val settled = repo.settleFromStatement(moves)
+                val rest = moves.filter { it !in settled }
+                if (settled.isNotEmpty()) {
+                    message.value = (if (settled.size == 1) "Corregido 1 repostaje con el importe real del banco."
+                    else "Corregidos ${settled.size} repostajes con el importe real del banco.") to false
+                }
+                if (rest.isNotEmpty()) rows.value = rest.map { StatementRow(it, repo.alreadyRecorded(it)) }
             }
             .onFailure { message.value = "No se pudo leer el extracto: ${it.message}" to true }
         reading.value = false

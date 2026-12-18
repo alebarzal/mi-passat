@@ -13,6 +13,7 @@ import com.mipassat.app.data.local.TripEntity
 import com.mipassat.app.data.local.RefuelEntity
 import com.mipassat.app.data.settings.CarSettings
 import com.mipassat.app.data.settings.SettingsRepository
+import com.mipassat.app.domain.Preauthorization
 import androidx.room.withTransaction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -51,6 +52,9 @@ data class GarageData(
             maintenance.mapNotNull { it.odometerKm }.maxOrNull(),
         ).maxOrNull()
 }
+
+/** Cómo ha quedado un repostaje al poner los litros; [settlement] null = el importe sigue sin cuadrar. */
+data class RefuelCompletion(val refuel: RefuelEntity, val settlement: Preauthorization.Settlement?, val charged: Double)
 
 /**
  * Repositorio único del garaje. La fuente de verdad en el móvil es Room;
@@ -174,13 +178,54 @@ class GarageRepository @Inject constructor(
         return id
     }
 
-    /** Completa un repostaje pendiente con los litros (contestando a la notificación o en la app). */
-    suspend fun completeRefuel(id: String, liters: Double, fullTank: Boolean) {
-        val r = db.refuelDao().byId(id) ?: return
-        db.refuelDao().upsert(r.copy(
-            liters = liters, pricePerLiter = if (liters > 0) r.total / liters else null,
-            fullTank = fullTank, pending = false, updatedAt = now(),
-        ))
+    /**
+     * Completa un repostaje pendiente con los litros (contestando a la notificación o en la app).
+     * Si el cargo era una preautorización (Low Cost y otras automáticas retienen 100 € y luego
+     * cobran lo echado), usa los euros escritos ([paid]) o estima el total con tu último €/L
+     * (o [fallbackPrice], el del histórico de precios). Si no hay forma de saberlo, lo deja
+     * pendiente para que pongas el importe en la app. Devuelve cómo ha quedado, o null si no existe.
+     */
+    suspend fun completeRefuel(
+        id: String, liters: Double, fullTank: Boolean, paid: Double? = null, fallbackPrice: Double? = null,
+    ): RefuelCompletion? {
+        val r = db.refuelDao().byId(id) ?: return null
+        val reference = Preauthorization.referencePrice(data.first().refuels, r.station, r.date, excludeId = id)
+            ?: fallbackPrice
+        val s = Preauthorization.settle(r.total, liters, paid, reference)
+        val saved = r.copy(
+            liters = liters,
+            total = s?.total ?: r.total,
+            pricePerLiter = if (s != null && liters > 0) s.total / liters else null,
+            fullTank = fullTank, pending = s == null, updatedAt = now(),
+        )
+        db.refuelDao().upsert(saved)
+        return RefuelCompletion(saved, s, charged = r.total)
+    }
+
+    /**
+     * Filas de un extracto que son el cargo ya liquidado de un repostaje guardado por notificación
+     * (la retención de 100 € que acabó en 12,76 €): corrige el total y el €/L con el importe del
+     * banco. Devuelve los movimientos corregidos, para no volver a importarlos.
+     */
+    suspend fun settleFromStatement(moves: List<BankMove>): Set<BankMove> {
+        val refuels = data.first().refuels
+        val fixed = mutableSetOf<BankMove>()
+        val used = mutableSetOf<String>()
+        for (m in moves) {
+            if (m.kind != BankKind.FUEL) continue
+            val day = (m.date ?: LocalDate.now()).toEpochDay()
+            val r = refuels.firstOrNull { it.id !in used && Preauthorization.isSettlementOf(it, day, m.amount, m.merchant) } ?: continue
+            used += r.id
+            fixed += m
+            if (kotlin.math.abs(r.total - m.amount) < 0.005) continue
+            val liters = r.liters
+            db.refuelDao().upsert(r.copy(
+                total = m.amount,
+                pricePerLiter = if (liters != null && liters > 0) m.amount / liters else null,
+                pending = liters == null, updatedAt = now(),
+            ))
+        }
+        return fixed
     }
 
     /**
