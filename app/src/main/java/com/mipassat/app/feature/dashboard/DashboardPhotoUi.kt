@@ -1,7 +1,13 @@
 package com.mipassat.app.feature.dashboard
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,8 +65,12 @@ import com.mipassat.app.data.settings.SettingsRepository
 import com.mipassat.app.domain.DashboardCalibration
 import com.mipassat.app.domain.DashboardOcr
 import com.mipassat.app.domain.DashboardReading
+import com.mipassat.app.domain.FuelGaugeReader
+import com.mipassat.app.domain.GaugeNeedle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -70,6 +80,7 @@ import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlin.coroutines.resumeWithException
 
 /** Estado del ajuste con foto del cuadro. */
@@ -106,8 +117,9 @@ class DashboardPhotoViewModel @Inject constructor(
             state.value = PhotoState.Idle
             return@launch
         }
+        val gauge = withContext(Dispatchers.Default) { runCatching { readGauge(uri) }.getOrNull() }
         File(context.cacheDir, "cuadro").listFiles()?.forEach { it.delete() }
-        val reading = DashboardOcr.parse(lines)
+        val reading = DashboardOcr.parse(lines).copy(gaugeLevel = gauge?.level)
         val d = repo.data.first()
         if (reading.isEmpty) message.value = "No he encontrado datos en la foto. Puedes escribirlos a mano."
         state.value = PhotoState.Review(reading, d.settings.tankCapacityL, d.currentKm)
@@ -131,6 +143,49 @@ class DashboardPhotoViewModel @Inject constructor(
         fix.level?.let { settings.setFuelAnchor(it, today); done += "depósito al ${(it * 100).toInt()} % (${Format.one(fix.liters)} L)" }
         message.value = if (done.isEmpty()) "No había nada que ajustar." else "Ajustado: ${done.joinToString(" · ")}."
         state.value = PhotoState.Idle
+    }
+
+    /**
+     * Aguja del depósito: la foto derecha (con la rotación EXIF aplicada) y reducida a unos 1200 px
+     * de lado, que basta para la esfera pequeña y es rápido.
+     */
+    private fun readGauge(uri: Uri): GaugeNeedle? {
+        val bmp = decodeUpright(uri, maxSide = 1200) ?: return null
+        val w = bmp.width
+        val h = bmp.height
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        bmp.recycle()
+        return FuelGaugeReader.read(px, w, h)
+    }
+
+    private fun decodeUpright(uri: Uri, maxSide: Int): Bitmap? {
+        val cr = context.contentResolver
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // ImageDecoder ya gira la foto según su EXIF.
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, uri)) { decoder, info, _ ->
+                val s = info.size
+                val scale = minOf(1.0, maxSide.toDouble() / maxOf(s.width, s.height))
+                decoder.setTargetSize((s.width * scale).toInt().coerceAtLeast(1), (s.height * scale).toInt().coerceAtLeast(1))
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        val raw = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) } ?: return null
+        val degrees = cr.openInputStream(uri)?.use {
+            when (ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                else -> 0f
+            }
+        } ?: 0f
+        if (degrees == 0f) return raw
+        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(degrees) }, true)
+            .also { if (it !== raw) raw.recycle() }
     }
 
     private suspend fun recognize(uri: Uri): List<String> = suspendCancellableCoroutine { cont ->
@@ -190,8 +245,9 @@ private fun ReviewSheet(r: PhotoState.Review, onDismiss: () -> Unit, onApply: (D
     var km by rememberSaveable { mutableStateOf(r.reading.odometerKm?.toString() ?: "") }
     var per100 by rememberSaveable { mutableStateOf(r.reading.per100?.fmt(1) ?: "") }
     var range by rememberSaveable { mutableStateOf(r.reading.rangeKm?.toString() ?: "") }
-    var useGauge by rememberSaveable { mutableStateOf(false) }
-    var gauge by remember { mutableFloatStateOf(0.5f) }
+    val gaugeRead = r.reading.gaugeLevel
+    var useGauge by rememberSaveable { mutableStateOf(gaugeRead != null) }
+    var gauge by remember { mutableFloatStateOf(gaugeRead?.toFloat() ?: 0.5f) }
 
     val edited = DashboardReading(
         odometerKm = km.toIntOrNull(),
@@ -232,7 +288,12 @@ private fun ReviewSheet(r: PhotoState.Review, onDismiss: () -> Unit, onApply: (D
                 Text("Usar la aguja del depósito", color = Hud.Text)
             }
             if (useGauge) {
-                Text("Aguja: ${(gauge * 100).toInt()} %", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
+                val note = when {
+                    gaugeRead == null -> ""
+                    abs(gauge - gaugeRead.toFloat()) < 0.005f -> " (leída en la foto; muévela si no cuadra)"
+                    else -> " (en la foto: ${(gaugeRead * 100).toInt()} %)"
+                }
+                Text("Aguja: ${(gauge * 100).toInt()} %$note", color = Hud.TextMuted, style = MaterialTheme.typography.bodySmall)
                 Slider(gauge, { gauge = it }, colors = SliderDefaults.colors(thumbColor = Hud.Amber, activeTrackColor = Hud.Amber))
             }
 

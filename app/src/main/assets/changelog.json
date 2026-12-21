@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.16.0",
+    "date": "21 dic 2026",
+    "changes": [
+      "La foto del cuadro también lee la aguja del depósito de gasolina (la esfera pequeña bajo el velocímetro) y ajusta el depósito con ella",
+      "Al revisar lo leído, la aguja ya viene puesta en el nivel de la foto; muévela si no cuadra",
+      "En el TGI la esfera del gas (la del surtidor verde) nunca se toma por la de gasolina",
+      "Con la aguja en la reserva, encima de las marcas rojas, puede no reconocerla: ponla a mano"
+    ]
+  },
+  {
     "version": "0.15.1",
     "date": "21 dic 2026",
     "changes": [

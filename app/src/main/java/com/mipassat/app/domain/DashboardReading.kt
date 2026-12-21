@@ -18,8 +18,10 @@ data class DashboardReading(
     val rangeKm: Int? = null,
     /** Km del parcial (trip). */
     val tripKm: Double? = null,
+    /** Nivel del depósito (0..1) leído de la aguja en la foto (ver [FuelGaugeReader]). */
+    val gaugeLevel: Double? = null,
 ) {
-    val isEmpty get() = odometerKm == null && per100 == null && rangeKm == null && tripKm == null
+    val isEmpty get() = odometerKm == null && per100 == null && rangeKm == null && tripKm == null && gaugeLevel == null
 }
 
 /**
