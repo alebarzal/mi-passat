@@ -34,7 +34,14 @@ object BankParser {
         "carrefour gasolinera" to "Carrefour", "alcampo gasolinera" to "Alcampo", "eroski gasolinera" to "Eroski",
         "costco gasolinera" to "Costco", "bp" to "BP",
     )
-    private val FUEL_WORDS = Regex("\\b(e\\.?\\s?s\\.?|estacion de servicio|est\\. ?serv|gasolinera|carburante|gasoleo|gasolina|combustible|area de servicio)\\b")
+    private val FUEL_WORDS = Regex("\\b(estacion(es)? de servicio|est\\. ?serv|gasolinera|carburante|gasoleo|gasolina|combustible|area de servicio)\\b")
+    /**
+     * "E.S." / "EE.SS." solo con sus puntos: sin ellos casaba con la palabra "es" y cualquier
+     * aviso del banco ("tu pago es de 20 €") acababa guardado como repostaje.
+     */
+    private val ES_ABBREV = Regex("(?<![a-z0-9])(e\\.\\s?s\\.|ee\\.\\s?ss\\.?)")
+    /** Palabras de un cargo con tarjeta (para los pagos sin comercio conocido, que decide el GPS). */
+    private val PAYMENT_WORDS = Regex("\\b(compra|pago|pagado|cargo|tarjeta|operacion|apple pay|google pay|wallet)\\b")
     private val PARKING_WORDS = Regex("\\b(parking|aparcamiento|telpark|empark|saba|indigo|easypark|elparking|zona azul|zona verde|parquimetro|apcoa|interparking)\\b")
     private val TOLL_WORDS = Regex("\\b(peaje|autopista|abertis|via-?t|bip ?& ?drive|ausol|audasa|aucat|aumar|aulesa|avasa|autopistas|ap-\\d+)\\b")
     /** Lo que no es un pago (entradas de dinero, devoluciones, avisos de saldo...). */
@@ -52,7 +59,7 @@ object BankParser {
     fun classify(text: String): Pair<BankKind, String>? {
         val n = normalize(text)
         FUEL_BRANDS.firstOrNull { (k, _) -> Regex("\\b${Regex.escape(k)}\\b").containsMatchIn(n) }?.let { return BankKind.FUEL to it.second }
-        if (FUEL_WORDS.containsMatchIn(n)) return BankKind.FUEL to "Gasolinera"
+        if (FUEL_WORDS.containsMatchIn(n) || ES_ABBREV.containsMatchIn(n)) return BankKind.FUEL to "Gasolinera"
         if (TOLL_WORDS.containsMatchIn(n)) return BankKind.TOLL to "Peaje"
         PARKING_WORDS.find(n)?.let { m -> return BankKind.PARKING to m.value.replaceFirstChar { it.uppercase() } }
         return null
@@ -90,12 +97,41 @@ object BankParser {
         val n = normalize(full)
         if (NOT_A_PAYMENT.containsMatchIn(n)) return null
         val (kind, merchant) = classify(full) ?: return null
+        val amount = notificationAmount(n) ?: return null
+        return BankMove(parseDate(full, today) ?: today, amount, merchant, kind, full.trim())
+    }
+
+    /**
+     * Cargo con tarjeta en un comercio que el texto no deja reconocer ("Has pagado 52,00 € en
+     * COMERCIO 0231"). Sale como posible repostaje y solo se guarda si el GPS dice que estás en
+     * una gasolinera. null si el texto ya es de gasolinera, parking o peaje (eso es
+     * [parseNotification]) o si no parece un pago.
+     */
+    fun parseUnknownPayment(title: String?, text: String?, today: LocalDate = LocalDate.now()): BankMove? {
+        val full = listOfNotNull(title, text).joinToString(" · ")
+        val n = normalize(full)
+        if (NOT_A_PAYMENT.containsMatchIn(n) || !PAYMENT_WORDS.containsMatchIn(n)) return null
+        if (classify(full) != null) return null
+        val amount = notificationAmount(n) ?: return null
+        return BankMove(parseDate(full, today) ?: today, amount, "Gasolinera", BankKind.FUEL, full.trim())
+    }
+
+    /** Nombre para guardar a partir del rótulo del Ministerio ("REPSOL" → "Repsol", "LA RECTA" → "La Recta"). */
+    fun stationName(brand: String): String {
+        classify(brand)?.second?.takeIf { it != "Gasolinera" }?.let { return it }
+        val es = Locale.forLanguageTag("es-ES")
+        return brand.trim().lowercase(es).split(Regex("\\s+")).filter { it.isNotEmpty() }
+            .joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(es) } }
+            .ifBlank { "Gasolinera" }
+    }
+
+    /** Primer importe con € o EUR cerca (para no confundir otros números), de más de 0 y hasta 400 €. */
+    private fun notificationAmount(n: String): Double? {
         val amount = AMOUNT.findAll(n).firstOrNull { m ->
             val around = n.substring((m.range.first - 6).coerceAtLeast(0), (m.range.last + 7).coerceAtMost(n.length))
             CURRENCY_NEAR.containsMatchIn(around)
         }?.let { parseAmount(it.groupValues[2]) } ?: return null
-        if (amount <= 0 || amount > 400) return null   // un repostaje o parking no pasa de ahí
-        return BankMove(parseDate(full, today) ?: today, amount, merchant, kind, full.trim())
+        return amount.takeIf { it > 0 && it <= 400 }   // un repostaje o parking no pasa de ahí
     }
 
     /**

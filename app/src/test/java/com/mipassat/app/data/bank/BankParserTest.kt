@@ -60,4 +60,28 @@ class BankParserTest {
         assertEquals(71.25, moves[0].amount, 0.001)
         assertEquals("Cepsa", moves[0].merchant)
     }
+
+    @Test fun la_palabra_es_no_es_una_estacion_de_servicio() {
+        assertNull(BankParser.parseNotification("Pago con tarjeta", "Tu pago es de 20,00 € en AMAZON", today))
+        assertNull(BankParser.parseNotification("Bizum", "El importe es 15,00 €", today))
+        assertNull(BankParser.parseNotification("Compra", "Has pagado 12,40 € en BARES ES ROSA", today))
+        // Con sus puntos sí lo es.
+        assertEquals(BankKind.FUEL, BankParser.parseNotification("Compra", "30,00 € en EE.SS. EL CRUCE", today)!!.kind)
+    }
+
+    @Test fun pago_sin_comercio_conocido_queda_para_el_gps() {
+        val m = BankParser.parseUnknownPayment("Compra con tarjeta", "Has pagado 52,00 € en COMERCIO 0231", today)!!
+        assertEquals(BankKind.FUEL, m.kind)
+        assertEquals(52.0, m.amount, 0.001)
+        // Lo ya reconocido por el texto, los ingresos y lo que no es un pago no pasan por aquí.
+        assertNull(BankParser.parseUnknownPayment("Compra", "45,30 € en REPSOL", today))
+        assertNull(BankParser.parseUnknownPayment("Bizum recibido", "Te han enviado 20,00 €", today))
+        assertNull(BankParser.parseUnknownPayment("Oferta", "Llévate 10 € de regalo", today))
+    }
+
+    @Test fun nombre_de_la_gasolinera_del_ministerio() {
+        assertEquals("Repsol", BankParser.stationName("REPSOL"))
+        assertEquals("Ballenoil", BankParser.stationName("BALLENOIL"))
+        assertEquals("La Recta", BankParser.stationName("LA RECTA"))
+    }
 }

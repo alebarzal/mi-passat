@@ -34,12 +34,15 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
  * Lee las notificaciones de las apps de los bancos (con el permiso de "Acceso a notificaciones"
- * que se da en Ajustes de Android). Si es un pago en una gasolinera, guarda el repostaje con los
- * litros pendientes y pregunta los litros con una notificación que se contesta sin abrir la app.
+ * que se da en Ajustes de Android). Si es un pago en una gasolinera (lo confirma el GPS con la
+ * lista del Ministerio, ver [StationCheck]), guarda el repostaje con los litros pendientes y
+ * pregunta los litros con una notificación que se contesta sin abrir la app.
  * Parking y peajes se guardan como gasto directamente. No se envía nada fuera del móvil.
  */
 @AndroidEntryPoint
@@ -47,19 +50,42 @@ class BankNotificationListener : NotificationListenerService() {
 
     @Inject lateinit var repo: GarageRepository
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var stationCheck: StationCheck
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val recording = Mutex()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName == packageName || sbn.isOngoing) return
+        if (sbn.packageName == packageName || sbn.isOngoing || sbn.packageName in NOT_BANK_APPS) return
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
-        val move = BankParser.parseNotification(title, text) ?: return
+        val byText = BankParser.parseNotification(title, text)
+        // Un cargo sin comercio reconocible solo cuenta si el GPS te pone en una gasolinera.
+        val candidate = byText ?: BankParser.parseUnknownPayment(title, text) ?: return
         scope.launch {
             if (!settings.settings.first().bankAlerts) return@launch
-            val id = repo.recordBankMove(move, "NOTIFICATION") ?: return@launch
+            val move = confirm(byText, candidate) ?: return@launch
+            // El GPS tarda unos segundos: si el banco repite el aviso, que el segundo vea el primero ya guardado.
+            val id = recording.withLock { repo.recordBankMove(move, "NOTIFICATION") } ?: return@launch
             notifyDetected(this@BankNotificationListener, id, move)
+        }
+    }
+
+    /**
+     * Parking y peajes se quedan como dice el texto. Para el combustible manda el GPS: en una
+     * gasolinera se guarda (con su nombre si el texto no lo traía); con buen fijo y lejos de
+     * cualquiera se descarta (era un pago de otra cosa, p. ej. la luz de Repsol); sin GPS se fía
+     * del texto, y un cargo sin comercio reconocible se descarta.
+     */
+    private suspend fun confirm(byText: BankMove?, candidate: BankMove): BankMove? {
+        if (byText != null && byText.kind != BankKind.FUEL) return byText
+        return when (val at = stationCheck.check()) {
+            is AtStation.Yes -> if (candidate.merchant == "Gasolinera") {
+                candidate.copy(merchant = BankParser.stationName(at.station.brand))
+            } else candidate
+            AtStation.No -> null
+            AtStation.Unknown -> byText
         }
     }
 
@@ -74,6 +100,16 @@ class BankNotificationListener : NotificationListenerService() {
         const val EXTRA_ID = "id"
         const val EXTRA_FULL = "lleno"
         const val ACTION_LITERS = "com.mipassat.app.LITROS"
+
+        /** Mensajería, correo y redes: hablan de dinero y gasolina, pero no son avisos del banco. */
+        private val NOT_BANK_APPS = setOf(
+            "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
+            "org.thoughtcrime.securesms", "com.facebook.orca", "com.facebook.katana", "com.instagram.android",
+            "com.discord", "com.twitter.android", "com.zhiliaoapp.musically", "com.snapchat.android",
+            "com.google.android.gm", "com.microsoft.office.outlook", "com.yahoo.mobile.client.android.mail",
+            "ch.protonmail.android", "com.samsung.android.email.provider", "com.google.android.apps.dynamite",
+            "com.microsoft.teams", "com.Slack", "com.linkedin.android", "com.wallapop", "com.amazon.mShop.android.shopping",
+        )
 
         fun isEnabled(context: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.15.1",
+    "date": "21 dic 2026",
+    "changes": [
+      "Los avisos del banco ya no se apuntan como repostaje por llevar la palabra «es» (se confundía con «E.S.», estación de servicio)",
+      "Al llegar un pago, la app mira el GPS: solo se guarda como repostaje si estás en una gasolinera (o junto a ella)",
+      "Si pagas en una gasolinera y el banco pone un nombre raro, también se detecta por el GPS y se guarda con el nombre de la gasolinera",
+      "Se ignoran WhatsApp, Telegram, el correo y otras apps de mensajes aunque hablen de euros o gasolina",
+      "Para el GPS hace falta la ubicación «Permitir todo el tiempo»; sin ella se fía solo del texto del banco, como antes"
+    ]
+  },
+  {
     "version": "0.15.0",
     "date": "18 dic 2026",
     "changes": [

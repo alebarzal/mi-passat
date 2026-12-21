@@ -56,6 +56,7 @@ import com.mipassat.app.data.bank.BankKind
 import com.mipassat.app.data.bank.BankMove
 import com.mipassat.app.data.bank.BankNotificationListener
 import com.mipassat.app.data.bank.BankParser
+import com.mipassat.app.data.location.Locator
 import com.mipassat.app.data.repository.GarageRepository
 import com.mipassat.app.data.settings.SettingsRepository
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -165,6 +166,21 @@ fun BankCard(vm: BankViewModel = hiltViewModel()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Detectar pagos del coche", color = Hud.Text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Switch(on, onCheckedChange = vm::setAlerts, colors = SwitchDefaults.colors(checkedTrackColor = Hud.Amber))
+            }
+            if (on && !(Locator.hasPermission(context) && Locator.hasBackground(context))) {
+                Text(
+                    "Para saber si de verdad estás en una gasolinera, la app mira el GPS al llegar el pago. " +
+                        "Da a la ubicación «Permitir todo el tiempo»; sin ella se fía solo del texto del banco.",
+                    color = Hud.Amber, style = MaterialTheme.typography.bodySmall,
+                )
+                TextButton(onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                }) { Text("Abrir permisos de la app", color = Hud.Amber) }
             }
         }
         StatementImportButton(vm)
